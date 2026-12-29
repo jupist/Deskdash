@@ -119,7 +119,7 @@ fun DashboardScreen(
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val gridH = if (gridAsWithBar) maxHeight - Dash.topBar - Dash.gap else maxHeight
             val grid = Grid.sizeFor(maxWidth.value, gridH.value)
-            val layout = remember(preset, grid) { BoardStore.layoutFor(preset, grid.w, grid.h) }
+            val layout = remember(preset, grid, Look.style) { BoardStore.layoutFor(preset, grid.w, grid.h) }
             CurrentGrid.value = layout
             // So a phone can draw this board to scale (the screensaver reports the same grid).
             val info = com.desk.dashboard.remote.ScreenInfo(grid.w, grid.h, maxWidth.value, gridH.value)
@@ -127,7 +127,7 @@ fun DashboardScreen(
             // Tiles from the preset's other screen sizes that don't fit this one.
             hidden = remember(preset, layout) {
                 val here = layout.tiles.map { it.id }.toSet()
-                val source = preset.lastKey?.let { preset.layouts[it] }
+                val source = BoardStore.source(preset)
                     ?: if (grid.w >= grid.h) com.desk.dashboard.board.Defaults.landscape else com.desk.dashboard.board.Defaults.portrait
                 source.tiles.filter { it.id !in here && Modules.get(it.type) != null }
             }
@@ -158,7 +158,7 @@ private object CurrentGrid { var value: GridLayout? = null }
 private fun updateTile(id: String, block: (TileSpec) -> TileSpec) {
     val preset = BoardStore.boards.value?.active ?: return
     val layout = CurrentGrid.value ?: return
-    if (preset.layouts[layout.key] == null) {
+    if (BoardStore.saved(preset, layout.key) == null) {
         BoardStore.saveLayout(layout.copy(tiles = layout.tiles.map { if (it.id == id) block(it) else it }))
     }
     BoardStore.updateTileEverywhere(id, block)
@@ -259,7 +259,7 @@ private fun TopBar(display: DisplayConfig, actions: DashActions) {
 private fun BatteryStat() {
     val battery = rememberBattery().value
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Txt("BATTERY", Type.small, Dash.muted)
+        Txt("BATTERY".or("Battery"), Type.small, Dash.muted)
         Txt(battery?.toString() ?: "—", Type.bodySmall, Dash.ink)
     }
 }
@@ -276,7 +276,7 @@ internal fun EditBar(
     val overlay = LocalOverlay.current
     Row(Modifier.fillMaxWidth().height(Dash.topBar).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Txt("EDITING LAYOUT", Type.small.copy(letterSpacing = Type.label.letterSpacing), Dash.accentText)
+            Txt("EDITING LAYOUT".or("Editing layout"), Type.small.copy(letterSpacing = Type.label.letterSpacing), Dash.accentText)
             Box {
                 Row(Modifier.clickable { menu = true }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Txt(presetName, Type.body, Dash.ink)
@@ -306,7 +306,7 @@ internal fun EditBar(
         ) {
             Icon(DashIcons.check, Dash.onAccent, 14.dp)
             HSpace(8.dp)
-            Txt("DONE", Type.label, Dash.onAccent)
+            Txt("DONE".or("Done"), Type.label, Dash.onAccent)
         }
     }
 }
@@ -317,7 +317,7 @@ private fun PresetMenu(onDismiss: () -> Unit, onRename: (String, String) -> Unit
     val b = boards ?: return
     Popup(onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Column(Modifier.width(300.dp).clip(Dash.shape).background(Dash.tile).border(1.dp, Dash.line, Dash.shape).padding(vertical = 6.dp)) {
-            Txt("PRESETS", Type.small, Dash.muted, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            Txt("PRESETS".or("Presets"), Type.small, Dash.muted, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             b.presets.forEach { p ->
                 Row(
                     Modifier.fillMaxWidth().clickable { BoardStore.setActive(p.id); onDismiss() }.padding(horizontal = 16.dp, vertical = 11.dp),

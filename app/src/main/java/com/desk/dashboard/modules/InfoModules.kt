@@ -1,5 +1,14 @@
 package com.desk.dashboard.modules
 
+import androidx.compose.ui.unit.isSpecified
+import com.desk.dashboard.ui.LocalTileSize
+import com.desk.dashboard.ui.DotBlock
+import com.desk.dashboard.ui.MatrixText
+import com.desk.dashboard.ui.Figure
+import com.desk.dashboard.ui.Style
+import com.desk.dashboard.ui.Look
+import com.desk.dashboard.ui.or
+import com.desk.dashboard.ui.caps
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -75,7 +84,7 @@ fun skyIcon(code: Int, day: Boolean = true): ImageVector = when (skyOf(code)) {
     Sky.STORM -> DashIcons.storm
 }
 
-private fun dayName(d: LocalDate) = d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase()
+internal fun dayName(d: LocalDate) = d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).caps()
 
 object WeatherModule : Module(
     "weather", "Weather", "Current conditions and the days ahead (Open-Meteo, no key).",
@@ -93,7 +102,8 @@ object WeatherModule : Module(
         if (f == null) {
             Tile(label(t), Modifier.pressable({ actions?.openSettings?.invoke("weather") })) {
                 Spacer(Modifier.weight(1f))
-                FitText("--°", Type.big, tc.muted, Modifier.fillMaxWidth().weight(1f), maxSize = 64f)
+                Figure("--°", Type.big, tc.muted, Modifier.fillMaxWidth().weight(1f), maxSize = 64f, maxPitch = 6f)
+                if (Look.style != Style.CLASSIC) Spacer(Modifier.height(10.dp))
                 Txt(
                     when {
                         !state.loaded -> ""
@@ -110,7 +120,10 @@ object WeatherModule : Module(
         // Cached data after a failed fetch is shown muted.
         val ink = if (state.failed) tc.muted else tc.ink
         val meta = if (t.bool("place", false)) state.city else conditionWord(f.current.code)
-        Tile(label(t), Modifier.pressable({ overlay { WeatherDetail(f, state.city, state.failed) { overlay(null) } } }, 0.98f), meta = meta) {
+        val detail = Modifier.pressable({ overlay { WeatherDetail(f, state.city, state.failed) { overlay(null) } } }, 0.98f)
+        if (Look.style == Style.DOTS) return Box(detail) { DotWeather(t, f, state.city, ink, state.failed) }
+        Tile(label(t), detail, meta = meta) {
+            if (Look.style == Style.CELLS) return@Tile CellWeather(t, f, ink, state.failed)
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val boxW = maxWidth; val boxH = maxHeight
                 val roomForDays = maxHeight > 110.dp && maxWidth > 120.dp
@@ -211,7 +224,7 @@ private fun WeatherDetail(f: Forecast, city: String?, stale: Boolean, onClose: (
                     items(hours.size) { k ->
                         val i = hours[k]
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Txt(if (k == 0) "NOW" else h.time[i].substring(11, 13), Type.small, Dash.muted)
+                            Txt(if (k == 0) "NOW".or("Now") else h.time[i].substring(11, 13), Type.small, Dash.muted)
                             Spacer(Modifier.height(6.dp))
                             Icon(skyIcon(h.code.getOrElse(i) { 3 }, h.isDay.getOrElse(i) { 1 } == 1), Dash.ink, 16.dp)
                             Spacer(Modifier.height(6.dp))
@@ -227,7 +240,7 @@ private fun WeatherDetail(f: Forecast, city: String?, stale: Boolean, onClose: (
         f.daily.dates.forEachIndexed { i, d ->
             Rule(color = Dash.line)
             Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Txt(if (i == 0) "TODAY" else dayName(d), Type.body, Dash.ink, Modifier.width(70.dp))
+                Txt(if (i == 0) "TODAY".or("Today") else dayName(d), Type.body, Dash.ink, Modifier.width(70.dp))
                 Icon(skyIcon(f.daily.code.getOrElse(i) { 3 }), Dash.ink, 18.dp)
                 Spacer(Modifier.width(10.dp))
                 Txt(conditionWord(f.daily.code.getOrElse(i) { 3 }), Type.bodySmall, Dash.muted, Modifier.weight(1f))
@@ -248,6 +261,18 @@ object SystemModule : Module(
         val battery = rememberBattery().value
         val minute by rememberMinute()
         val stats = remember(minute) { SystemStats.read(context) }
+        if (Look.style == Style.DOTS && LocalTileSize.current.let { it.isSpecified && it.height < 170.dp }) {
+            // The charge in dots; larger tiles list the rest.
+            Column(Modifier.fillMaxSize().padding(horizontal = Dash.tilePadH, vertical = 14.dp)) {
+                Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    MatrixText("${battery?.percent ?: "--"}%", tc.ink, Modifier.weight(1f).fillMaxHeight(), maxPitch = 5f, alignment = Alignment.CenterStart)
+                    if (battery?.charging == true) Txt("Charging", Type.meta, tc.muted)
+                }
+                Spacer(Modifier.height(9.dp))
+                DotBlock(2, (battery?.percent ?: 0) / 100f, tc.ink, tc.line, Modifier.fillMaxWidth().height(13.dp))
+            }
+            return
+        }
         Tile(label(t), meta = battery?.let { if (it.charging) "Charging" else if (it.full) "Full" else null }) {
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val boxW = maxWidth; val boxH = maxHeight
@@ -269,7 +294,7 @@ object SystemModule : Module(
     private fun StatRow(k: String, v: String) {
         Rule()
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            Txt(k.uppercase(), Type.meta, tc.muted, Modifier.weight(1f))
+            Txt(k.caps(), Type.meta, tc.muted, Modifier.weight(1f))
             Txt(v, Type.body, tc.ink)
         }
     }

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Styles:** *Settings › Appearance › Style* changes how tiles are drawn. **Classic** is the look so far and stays the default. **Cells** draws figures, charts and meters in squares, with a clock that turns over like a flip board. **Dots** uses dotted figures in black and white, with red for the present moment. Each style keeps its own arrangement of tiles, and Dots puts your colours, corners and fonts back when you leave it.
+- **Analog clock:** a second face for the Clock tile.
+- **Day line:** a new tile showing the whole day as one line, with your events on it.
+- **Mono** colour theme and **Soft** fonts, in any style.
+
 ## 1.1.0
 
 - **Remote control:** a phone running Deskdash on the same Wi-Fi becomes the tablet's remote. Its whole app shows and changes the tablet until you exit: rearrange tiles by holding one, tap a tile to change it, and open the tablet's settings for appearance, presets, important dates, weather, alarm and night mode. Pair once with a 6-digit code; the connection is encrypted and needs no account or server. It's off until you turn on *Settings › Remote control › Edit from another device* on the tablet.

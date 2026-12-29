@@ -1,5 +1,9 @@
 package com.desk.dashboard.modules
 
+import com.desk.dashboard.ui.Style
+import com.desk.dashboard.ui.Look
+import com.desk.dashboard.ui.or
+import com.desk.dashboard.ui.caps
 import com.desk.dashboard.remote.datesDao
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -73,14 +77,14 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-private fun dayLabel(d: LocalDate, today: LocalDate): String = when (d) {
+internal fun dayLabel(d: LocalDate, today: LocalDate): String = when (d) {
     today -> "Today"
     today.plusDays(1) -> "Tomorrow"
     else -> d.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
 }
 
 /** "now", "in 25 min", "in 3 h", "in 1 h 20 min". */
-private fun relative(start: LocalDateTime, now: LocalDateTime): String {
+internal fun relative(start: LocalDateTime, now: LocalDateTime): String {
     val mins = Duration.between(now, start).toMinutes()
     return when {
         mins <= 0 -> "now"
@@ -100,6 +104,26 @@ fun open(context: Context, t: OpenTarget) {
     } catch (_: ActivityNotFoundException) {}
 }
 
+/** Events for the next [days] days, kept up to date while shown; null until first loaded. */
+@Composable
+internal fun rememberEvents(days: Int): List<Event>? {
+    val context = LocalContext.current
+    val minute by rememberMinute()
+    val version by CalendarHub.version.collectAsStateWithLifecycle()
+    var deviceVersion by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { runCatching { CalendarSource.changes(context).collect { deviceVersion++ } } }
+    // Remote sources refresh in the background while a tile shows them.
+    LaunchedEffect(Unit) {
+        while (true) {
+            CalendarHub.syncIfStale(context)
+            delay(10 * 60_000L)
+        }
+    }
+    var events by remember { mutableStateOf<List<Event>?>(null) }
+    LaunchedEffect(minute, version, deviceVersion, days) { events = CalendarHub.events(context, days) }
+    return events
+}
+
 object AgendaModule : Module(
     "agenda", "Agenda", "Upcoming events from your calendars: device, iCal links and Google.",
     DashIcons.calendar, Size(5, 2), Size(2, 1),
@@ -113,19 +137,8 @@ object AgendaModule : Module(
         val actions = LocalDashActions.current
         val days = t.int("days", 2)
         val minute by rememberMinute()
-        val version by CalendarHub.version.collectAsStateWithLifecycle()
         val sources by CalendarHub.sources.collectAsStateWithLifecycle()
-        var deviceVersion by remember { mutableStateOf(0) }
-        LaunchedEffect(Unit) { runCatching { CalendarSource.changes(context).collect { deviceVersion++ } } }
-        // Remote sources refresh in the background while the tile is on screen.
-        LaunchedEffect(Unit) {
-            while (true) {
-                CalendarHub.syncIfStale(context)
-                delay(10 * 60_000L)
-            }
-        }
-        var events by remember { mutableStateOf<List<Event>?>(null) }
-        LaunchedEffect(minute, version, deviceVersion, days) { events = CalendarHub.events(context, days) }
+        val events = rememberEvents(days)
 
         val hasAnySource = CalendarSource.hasPermission(context) || sources.feeds.isNotEmpty() || sources.google != null
         Tile(label(t)) {
@@ -143,6 +156,10 @@ object AgendaModule : Module(
                 Txt(if (days <= 1) "Nothing else today" else "Nothing in the next $days days", Type.body, tc.muted)
                 return@Tile
             }
+            if (Look.style != Style.CLASSIC) {
+                BoardAgenda(t, list, minute) { e -> overlay { EventSheet(e) { overlay(null) } } }
+                return@Tile
+            }
             val today = minute.toLocalDate()
             val grouped = days > 2 || list.any { it.start.toLocalDate() != list.first().start.toLocalDate() } && days > 1
             val nextTimed = list.firstOrNull { !it.allDay && it.start.isAfter(minute) }
@@ -155,7 +172,7 @@ object AgendaModule : Module(
                         lastDay = d
                         item(key = "h$d") {
                             Txt(
-                                dayLabel(d, today).uppercase(), Type.small.copy(letterSpacing = Type.label.letterSpacing),
+                                dayLabel(d, today).caps(), Type.small.copy(letterSpacing = Type.label.letterSpacing),
                                 if (d == today) tc.accent else tc.muted, Modifier.padding(top = 8.dp, bottom = 4.dp),
                             )
                         }
@@ -181,7 +198,7 @@ object AgendaModule : Module(
                     Spacer(Modifier.width(10.dp))
                 }
                 Row(Modifier.width(if (h24) 66.dp else 84.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (e.allDay) Txt("ALL DAY", Type.meta, tc.ink)
+                    if (e.allDay) Txt("ALL DAY".or("All day"), Type.meta, tc.ink)
                     else Txt(timeText(e.start, h24).let { (a, b) -> a + (b?.let { " ${it.lowercase()}" } ?: "") }, Type.display16, tc.ink)
                 }
                 Column(Modifier.weight(1f)) {
@@ -189,7 +206,7 @@ object AgendaModule : Module(
                     if (location && e.location != null) Txt(e.location, Type.meta, tc.muted)
                 }
                 val rel = when {
-                    showDay -> "TMRW"
+                    showDay -> "TMRW".or("Tomorrow")
                     e.allDay -> null
                     else -> relative(e.start, now)
                 }
@@ -237,11 +254,12 @@ object CountdownModule : Module(
             Tile(label(t), Modifier.pressable(open, 0.98f)) {
                 Spacer(Modifier.weight(1f))
                 Txt("No dates yet", Type.body, tc.muted)
-                Txt("TAP TO ADD", Type.meta, tc.muted)
+                Txt("TAP TO ADD".or("Tap to add"), Type.meta, tc.muted)
             }
             return
         }
         Tile(label(t), Modifier.pressable(open, 0.99f)) {
+            if (Look.style != Style.CLASSIC) return@Tile BoardDates(t, list, today)
             Spacer(Modifier.height(6.dp))
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val narrow = maxWidth < 330.dp
@@ -265,7 +283,7 @@ object CountdownModule : Module(
                 Row(Modifier.width(if (narrow) 70.dp else 92.dp), verticalAlignment = Alignment.CenterVertically) {
                     Txt("%02d".format(e.date.dayOfMonth), big, tc.ink)
                     Spacer(Modifier.width(6.dp))
-                    Txt(e.date.format(mon).uppercase(), Type.meta, tc.muted)
+                    Txt(e.date.format(mon).caps(), Type.meta, tc.muted)
                 }
                 Row(Modifier.weight(1f).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Txt(e.title, Type.body, tc.ink, Modifier.weight(2f, fill = false))

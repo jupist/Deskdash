@@ -256,6 +256,7 @@ object RemoteHost {
                                     DashDb.get(app).dates().upcoming(LocalDate.now()).drop(1),
                                     Alarms.config(app).drop(1),
                                     app.prefs.data.drop(1),
+                                    androidx.compose.runtime.snapshotFlow { com.desk.dashboard.ui.Look.style }.drop(1), // brings its own layout
                                 ).collect { runCatching { send(obj("op" to "changed")) } }
                             }
                             obj("ok" to true)
@@ -318,7 +319,7 @@ object RemoteHost {
                     // Same as editing on the tablet: if this screen's size isn't saved yet, save it so the change sticks.
                     val current = BoardStore.layoutFor(b.active, s.cols, s.rows)
                     if (current.tiles.none { it.id == id }) return@withContext obj("error" to "stale")
-                    if (b.active.layouts[current.key] == null) BoardStore.saveLayout(current.copy(tiles = current.tiles.map { if (it.id == id) update(it) else it }))
+                    if (BoardStore.saved(b.active, current.key) == null) BoardStore.saveLayout(current.copy(tiles = current.tiles.map { if (it.id == id) update(it) else it }))
                     BoardStore.updateTileEverywhere(id, update)
                     obj("ok" to true)
                 }

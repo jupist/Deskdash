@@ -1,0 +1,260 @@
+package com.desk.dashboard.ui
+
+import android.app.Application
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Shader
+import android.os.BatteryManager
+import android.os.SystemClock
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import com.desk.dashboard.alarm.Alarms
+import com.desk.dashboard.board.BoardStore
+import com.desk.dashboard.board.Boards
+import com.desk.dashboard.board.DashActions
+import com.desk.dashboard.board.GridLayout
+import com.desk.dashboard.board.LocalDashActions
+import com.desk.dashboard.board.Preset
+import com.desk.dashboard.board.TileSpec
+import com.desk.dashboard.calendar.CalendarHub
+import com.desk.dashboard.data.Category
+import com.desk.dashboard.data.DashDb
+import com.desk.dashboard.data.DisplayConfig
+import com.desk.dashboard.data.Forecast
+import com.desk.dashboard.data.UpcomingDate
+import com.desk.dashboard.data.WeatherRepo
+import com.desk.dashboard.data.WeatherState
+import com.desk.dashboard.media.MediaRepo
+import com.desk.dashboard.media.NowPlaying
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
+import java.util.TimeZone
+
+/**
+ * Renders the app's real screens with sample data and saves them as PNGs, no device needed:
+ *
+ *     ./gradlew testDebugUnitTest --tests '*ScreenshotTest*' -Pscreenshots=build/screenshots
+ *
+ * Skipped unless `-Pscreenshots` is given.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = TABLET)
+class ScreenshotTest {
+    @get:Rule val rule = createComposeRule()
+
+    private val app get() = ApplicationProvider.getApplicationContext<Application>()
+    private val dir get() = System.getProperty("deskdash.screenshots")
+
+    @Before fun onlyWhenAsked() = assumeTrue(dir != null)
+
+    // Classic
+    @Test fun evening() = dashboard("evening", "17:05")
+    @Test fun light() = dashboard("light", "10:15", look = Appearance(mode = ThemeMode.LIGHT))
+    @Test fun ember() = dashboard("ember", "15:30", look = Appearance(family = "ember"))
+    @Test fun empty() = dashboard("empty", "14:00", sample = false)
+    @Test fun allTiles() = dashboard("tiles", "16:20", layout = everyTile)
+    @Test @Config(qualifiers = PORTRAIT) fun portrait() = dashboard("portrait", "17:05")
+    @Test @Config(qualifiers = PHONE) fun phone() = dashboard("phone", "17:05")
+    @Test fun settings() = screen("settings", "17:05") { SettingsScreen(null, onDone = {}) }
+    @Test fun night() = screen("night", "23:40") { NightScreen(DisplayConfig(), onTap = {}) }
+
+    // Cells
+    private val cells = Appearance(style = Style.CELLS)
+    @Test fun cells() = dashboard("cells", "17:05", look = cells)
+    @Test fun cellsForest() = dashboard("cells-forest", "17:05", look = cells.copy(family = "forest", corners = Corners.ROUND, fonts = "grotesk"))
+    @Test fun cellsEmpty() = dashboard("cells-empty", "14:00", look = cells, sample = false, hours = "12")
+    @Test @Config(qualifiers = PORTRAIT) fun cellsPortrait() = dashboard("cells-portrait", "17:05", look = cells)
+
+    // Dots
+    private val dots = Appearance().withStyle(Style.DOTS)
+    @Test fun dots() = dashboard("dots", "17:05", look = dots)
+    @Test fun dotsLight() = dashboard("dots-light", "10:15", code = 0, look = dots.copy(mode = ThemeMode.LIGHT))
+    @Test fun dotsEmpty() = dashboard("dots-empty", "14:00", look = dots, sample = false, hours = "12", battery = 100)
+    @Test fun dotsTiles() = dashboard("dots-tiles", "16:20", look = dots, layout = everyTile)
+    @Test fun dotsSettings() = screen("dots-settings", "17:05", look = dots) { SettingsScreen(null, onDone = {}) }
+    @Test fun dotsNight() = screen("dots-night", "23:40", look = dots) { NightScreen(DisplayConfig(), onTap = {}) }
+    @Test @Config(qualifiers = PORTRAIT) fun dotsPortrait() = dashboard("dots-portrait", "17:05", look = dots)
+    @Test @Config(qualifiers = PHONE) fun dotsPhone() = dashboard("dots-phone", "17:05", look = dots)
+
+    /** The clock turning over at the top of the hour, frame by frame. */
+    @Test fun flip() {
+        dashboard("flip-start", "17:59", look = cells)
+        rule.mainClock.autoAdvance = false
+        setLocalTime(LocalTime.of(18, 0))
+        app.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        repeat(24) { i ->
+            rule.mainClock.advanceTimeBy(48)
+            rule.onRoot().captureRoboImage(File(dir, "flip/%02d.png".format(i)))
+        }
+    }
+
+    private fun dashboard(name: String, at: String, code: Int = 2, look: Appearance = Appearance(), sample: Boolean = true, layout: GridLayout? = null, hours: String = "24", battery: Int = 80) =
+        screen(name, at, code, look, sample, layout, hours, battery) { DashboardScreen(DisplayConfig(), editing = false, onEditing = {}) }
+
+    private fun screen(
+        name: String, at: String, code: Int = 2, look: Appearance = Appearance(), sample: Boolean = true, layout: GridLayout? = null, hours: String = "24", battery: Int = 80,
+        content: @Composable () -> Unit,
+    ) {
+        setLocalTime(LocalTime.parse(at))
+        Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, hours)
+        app.sendStickyBroadcast(
+            Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_LEVEL, battery).putExtra(BatteryManager.EXTRA_SCALE, 100)
+                .putExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_CHARGING).putExtra(BatteryManager.EXTRA_PLUGGED, 1)
+        )
+        Look.apply(app, look)
+        val preset = Preset("p", "Desk", layout?.let { mapOf(it.key to it) } ?: emptyMap(), layout?.key)
+        BoardStore.replaceAll(Boards(listOf(preset), "p"))
+        // Stores are singletons that outlive a test; each one starts clean.
+        CalendarHub.disconnectGoogle(app)
+        DashDb::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
+        state(WeatherRepo.get(app)).value = WeatherState(loaded = true)
+        if (sample) sampleData(code)
+        val actions = DashActions({}, {}, {}, {})
+        rule.setContent {
+            CompositionLocalProvider(LocalDashActions provides actions) {
+                Box(Modifier.fillMaxSize().background(Dash.frame)) { content() }
+            }
+        }
+        rule.waitForIdle()
+        if (sample) { samplePlaying(); settle() }
+        settle()
+        rule.onRoot().captureRoboImage(File(dir, "$name.png"))
+    }
+
+    /** Lets IO-backed flows (database, files) reach the screen. */
+    private fun settle() = repeat(6) { Thread.sleep(60); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.waitForIdle() }
+
+    /** Shifts the default time zone so that the current moment reads as [t]. */
+    private fun setLocalTime(t: LocalTime) {
+        val utc = LocalDateTime.now(ZoneOffset.UTC)
+        val mins = (t.toSecondOfDay() / 60 - (utc.hour * 60 + utc.minute)).let { if (it > 720) it - 1440 else if (it < -720) it + 1440 else it }
+        TimeZone.setDefault(TimeZone.getTimeZone("GMT%s%02d:%02d".format(if (mins < 0) "-" else "+", Math.abs(mins) / 60, Math.abs(mins) % 60)))
+    }
+
+    private fun sampleData(code: Int) = runBlocking {
+        val now = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)
+        val today = LocalDate.now()
+        // Calendar: a connected account whose events are already on disk.
+        fun ev(i: Int, title: String, start: LocalDateTime, color: Int, mins: Long = 60) =
+            """{"key":"$i","title":"$title","start":"$start","end":"${start.plusMinutes(mins)}","allDay":false,"color":$color,"calendar":"Personal","location":"Studio 4"}"""
+        val round = now.withMinute(0).plusHours(1).plusMinutes(30)
+        File(app.filesDir, "calendars.json").writeText("""{"google":{"email":"me","lastSync":${System.currentTimeMillis()}}}""")
+        File(app.filesDir, "google_events.json").writeText(
+            listOf(
+                ev(1, "Coffee with Sam", round, 0xFF5B8DEF.toInt()),
+                ev(2, "Call Mum", round.plusMinutes(90), 0xFFE58A6A.toInt()),
+                ev(3, "Design review", today.plusDays(1).atTime(10, 0), 0xFF7BC49A.toInt()),
+                ev(4, "Lunch with Priya", today.plusDays(1).atTime(13, 0), 0xFFE58A6A.toInt()),
+            ).joinToString(",", "[", "]")
+        )
+        CalendarHub::class.java.getDeclaredField("loaded").apply { isAccessible = true }.setBoolean(CalendarHub, false)
+        val dao = DashDb.get(app).dates()
+        listOf(
+            UpcomingDate(1, "Mia's birthday", today.plusDays(5), category = Category.PERSONAL),
+            UpcomingDate(2, "Thesis due", today.plusDays(11), LocalTime.of(17, 0), Category.DEADLINE),
+            UpcomingDate(3, "Lisbon to Tokyo", today.plusDays(24), LocalTime.of(9, 40), Category.TRIP),
+            UpcomingDate(4, "Driving test", today.plusDays(38), category = Category.EXAM),
+        ).forEach { dao.upsert(it) }
+        Alarms.setEnabled(app, true)
+        Alarms.setTime(app, LocalTime.of(7, 0))
+
+        val temps = listOf(15, 14, 13, 13, 12, 12, 11, 11, 11, 12, 13, 15, 17, 18, 19, 19, 18, 17, 16, 15, 14, 14, 13, 13, 12)
+        val hour = now.withMinute(0)
+        val forecast = Forecast(
+            Forecast.Current(17.0, code, 15.0, 62.0, 11.0, if (now.hour in 7..17) 1 else 0),
+            Forecast.Daily(
+                (0L..6L).map { today.plusDays(it).toString() }, listOf(18.0, 15.0, 17.0, 20.0, 16.0, 14.0, 15.0), listOf(11.0, 9.0, 10.0, 12.0, 11.0, 8.0, 7.0),
+                listOf(code, 61, 2, 0, 3, 80, 2), listOf(10, 80, 20, 0, 20, 70, 10),
+            ),
+            Forecast.Hourly((0L..24L).map { hour.plusHours(it).toString() }, temps.map { it.toDouble() }, temps.map { code }, temps.map { 5 }, temps.map { 1 }),
+        )
+        state(WeatherRepo.get(app)).value = WeatherState(loaded = true, city = "Lisbon", forecast = forecast, fetchedAt = System.currentTimeMillis())
+        Settings.Secure.putString(app.contentResolver, "enabled_notification_listeners", "${app.packageName}/com.desk.dashboard.media.MediaListener")
+    }
+
+    private fun samplePlaying() {
+        state(MediaRepo.get(app)).value = NowPlaying(
+            "com.spotify.music", "Golden Hour Drive", "Harbour Lights", "Coastline", cover().asImageBitmap(), 214_000, false, 67_000, SystemClock.elapsedRealtime(), 1f,
+        )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun state(repo: Any) = repo.javaClass.getDeclaredField("_state").apply { isAccessible = true }.get(repo) as MutableStateFlow<Any?>
+
+    /** A stand-in album cover: sun over hills. */
+    private fun cover(): Bitmap {
+        val s = 512f
+        val b = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = LinearGradient(0f, 0f, 0f, s, intArrayOf(0xFFF3C08A.toInt(), 0xFFDE7B62.toInt(), 0xFF8C4A63.toInt()), null, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, s, s, p)
+        p.shader = null
+        p.color = 0xFFFCE0A8.toInt(); c.drawCircle(256f, 250f, 96f, p)
+        fun hill(color: Int, vararg pts: Float) {
+            p.color = color
+            val path = Path().apply { moveTo(0f, s); for (i in pts.indices step 2) lineTo(pts[i], pts[i + 1]); lineTo(s, s); close() }
+            c.drawPath(path, p)
+        }
+        hill(0xFF3A2F50.toInt(), 0f, 340f, 130f, 285f, 260f, 340f, 400f, 265f, 512f, 330f)
+        hill(0xFF211C35.toInt(), 0f, 410f, 180f, 360f, 360f, 410f, 512f, 370f)
+        return b
+    }
+
+    private val everyTile = GridLayout(
+        12, 6,
+        listOf(
+            tile("worldclock", 0, 0, 3, 3, "zones" to JsonArray(listOf("Europe/London", "America/New_York", "Asia/Tokyo").map(::JsonPrimitive))),
+            tile("checklist", 3, 0, 3, 3, "items" to JsonArray(listOf("1|Water the plants", "0|Book train tickets", "0|Call the bank", "0|Pick up parcel").map(::JsonPrimitive))),
+            tile("quote", 6, 0, 3, 3),
+            tile("system", 9, 0, 3, 3),
+            tile("timer", 0, 3, 4, 2),
+            tile("note", 4, 3, 2, 3, "text" to JsonPrimitive("Ask about the lease before Friday")),
+            tile("controls", 6, 3, 3, 2),
+            tile("ambient", 9, 3, 3, 2),
+            tile("countdown", 0, 5, 4, 1),
+            tile("weather", 6, 5, 2, 1),
+            tile("clock", 8, 5, 2, 1),
+            tile("alarm", 10, 5, 2, 1),
+        ),
+    )
+
+    private fun tile(type: String, x: Int, y: Int, w: Int, h: Int, vararg cfg: Pair<String, kotlinx.serialization.json.JsonElement>) =
+        TileSpec("$type-t", type, x, y, w, h, "PLAIN", JsonObject(cfg.toMap()))
+}
+
+private const val PORTRAIT = "w800dp-h1280dp-port-hdpi"
+private const val PHONE = "w840dp-h390dp-land-xhdpi"
+private const val TABLET = "w1280dp-h800dp-land-hdpi"

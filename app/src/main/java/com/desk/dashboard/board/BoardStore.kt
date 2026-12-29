@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import com.desk.dashboard.ui.Look
+import com.desk.dashboard.ui.Style
 import java.io.File
 import java.util.UUID
 
@@ -78,20 +80,43 @@ object BoardStore {
      * from the last edited size, else the default layout for that size.
      */
     fun layoutFor(preset: Preset, cols: Int, rows: Int): GridLayout {
-        preset.layouts[GridLayout.key(cols, rows)]?.let { return it }
+        saved(preset, GridLayout.key(cols, rows))?.let { return it }
+        // Each style keeps its own arrangement. One that hasn't been arranged yet starts from the
+        // user's Classic tiles, if they've arranged those, else from its own default.
+        val from = arranged(preset)
+        from[GridLayout.key(cols, rows)]?.let { return it }
+        val last = source(preset)
         // Prefer a saved layout of the same shape (landscape vs portrait), the last edited first.
         val landscape = cols >= rows
-        val sameShape = preset.layouts.values.filter { (it.cols >= it.rows) == landscape }
-        val source = preset.lastKey?.let { preset.layouts[it] }?.takeIf { (it.cols >= it.rows) == landscape }
+        val sameShape = from.values.filter { (it.cols >= it.rows) == landscape }
+        val source = last?.takeIf { (it.cols >= it.rows) == landscape }
             ?: sameShape.firstOrNull()
         if (source != null) return Grid.adapt(source, cols, rows, Modules::minSize).first
-        val other = preset.lastKey?.let { preset.layouts[it] } ?: preset.layouts.values.firstOrNull()
+        val other = last ?: from.values.firstOrNull()
             ?: return Defaults.layout(cols, rows)
         return Defaults.reshape(other, cols, rows)
     }
 
+    /** The saved layouts the current style draws on: its own, or Classic's until it has any. */
+    private fun arranged(p: Preset): Map<String, GridLayout> {
+        fun of(s: String) = p.layouts.filterKeys { if (s.isEmpty()) '@' !in it else it.endsWith(s) }
+        return of(suffix).ifEmpty { of("") }
+    }
+
+    /** The layout last edited, for the current style; null when nothing has been arranged. */
+    fun source(p: Preset): GridLayout? {
+        val from = arranged(p)
+        return p.lastKey?.substringBefore('@')?.let { from[it + suffix] ?: from[it] } ?: from.values.firstOrNull()
+    }
+
+    /** Marks the layouts of styles other than Classic, whose keys are just the grid size. */
+    private val suffix get() = if (Look.style == Style.CLASSIC) "" else "@" + Look.style.name.lowercase()
+
+    /** What the user arranged for this grid size in the current style, if they have. */
+    fun saved(preset: Preset, key: String): GridLayout? = preset.layouts[key + suffix]
+
     fun saveLayout(layout: GridLayout) = updateActive {
-        it.copy(layouts = it.layouts + (layout.key to layout), lastKey = layout.key)
+        it.copy(layouts = it.layouts + (layout.key + suffix to layout), lastKey = layout.key + suffix)
     }
 
     /** Changes one tile in every saved size of the active preset (style and settings are shared). */
@@ -129,6 +154,11 @@ object BoardStore {
         if (b.presets.isNotEmpty()) save(if (b.presets.any { it.id == b.activeId }) b else b.copy(activeId = b.presets.first().id))
     }
 
-    /** Forgets every saved size of the active preset, so it falls back to the default layout. */
-    fun resetActive() = updateActive { it.copy(layouts = emptyMap(), lastKey = null) }
+    /** Puts the active preset back to the current style's default layout; other styles keep theirs. */
+    fun resetActive() = updateActive { p ->
+        val rest = p.layouts.filterKeys { if (suffix.isEmpty()) '@' in it else !it.endsWith(suffix) }
+        if (suffix.isEmpty()) p.copy(layouts = rest, lastKey = null)
+        // Saved outright: with none saved, a style would start from the Classic arrangement instead.
+        else p.copy(layouts = rest + listOf(Defaults.landscape, Defaults.portrait).associateBy { it.key + suffix })
+    }
 }

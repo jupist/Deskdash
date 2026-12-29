@@ -1,5 +1,10 @@
 package com.desk.dashboard.modules
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.desk.dashboard.ui.MatrixText
+import com.desk.dashboard.ui.Style
+import com.desk.dashboard.ui.Look
+import com.desk.dashboard.ui.caps
 import com.desk.dashboard.remote.isRemote
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -92,6 +97,7 @@ object AlarmModule : Module(
 
         Tile(label(t), meta = alarmMeta(c, today), metaColor = if (c.enabled) tc.accent else tc.muted) {
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val maxHeightForDays = maxHeight > 46.dp && maxWidth > 230.dp
                 val showDays = maxHeight > 90.dp && maxWidth > 270.dp // seven chips plus the switch
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
                     // Time and days open the alarm settings; the switch toggles.
@@ -100,7 +106,8 @@ object AlarmModule : Module(
                         indication = null,
                     ) { actions?.openSettings?.invoke("alarm") }, verticalArrangement = Arrangement.Bottom) {
                         Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.Bottom) {
-                            FitText(time, com.desk.dashboard.ui.Type.big, ink, Modifier.weight(1f, fill = false).fillMaxSize(), sample = "00:00", maxSize = 64f)
+                            if (Look.style == Style.CLASSIC) FitText(time, com.desk.dashboard.ui.Type.big, ink, Modifier.weight(1f, fill = false).fillMaxSize(), sample = "00:00", maxSize = 64f)
+                            else MatrixText(time, ink, Modifier.weight(1f, fill = false).fillMaxHeight(), sample = if (h24) "00:00" else time, maxPitch = if (Look.style == Style.DOTS) 5.2f else 7f)
                             if (ampm != null) Txt(ampm, Type.body, ink, Modifier.padding(start = 4.dp, bottom = 6.dp))
                         }
                         if (showDays) {
@@ -118,10 +125,26 @@ object AlarmModule : Module(
                             }
                         }
                     }
+                    if (Look.style != Style.CLASSIC) {
+                        Spacer(Modifier.width(8.dp))
+                        // No room for the chips: the days as letters above the switch.
+                        if (!showDays && maxHeightForDays) return@Row DaysAndSwitch(c, toggle)
+                    }
                     Switch(c.enabled, onToggle = toggle, on = tc.accentFill)
                 }
             }
         }
+    }
+
+    @Composable
+    private fun DaysAndSwitch(c: AlarmConfig, toggle: () -> Unit) = Column(horizontalAlignment = Alignment.End) {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            DayOfWeek.entries.forEach { d ->
+                Txt(d.getDisplayName(TextStyle.NARROW, Locale.getDefault()), Type.meta.copy(letterSpacing = 0.sp), if (d in c.days && !c.once) tc.ink else tc.muted.copy(alpha = 0.45f))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Switch(c.enabled, onToggle = toggle, on = tc.accentFill)
     }
 
     @Composable
@@ -171,7 +194,7 @@ object ShortcutModule : Module(
         ) {
             val iconSize = (minOf(maxWidth, maxHeight) * 0.42f).coerceIn(24.dp, 72.dp)
             Column(Modifier.fillMaxSize()) {
-                Txt(label(t).uppercase(), Type.small.copy(letterSpacing = Type.label.letterSpacing), tc.ink)
+                Txt(label(t).caps(), Type.small.copy(letterSpacing = Type.label.letterSpacing), tc.ink)
                 Spacer(Modifier.weight(1f))
                 if (app != null) Image(app.icon, null, Modifier.size(iconSize))
                 else Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) { Icon(if (pkg == null) DashIcons.plus else DashIcons.app, tc.muted, iconSize / 2) }

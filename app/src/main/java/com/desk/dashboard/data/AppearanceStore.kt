@@ -11,6 +11,7 @@ import com.desk.dashboard.ui.Appearance
 import com.desk.dashboard.ui.Corners
 import com.desk.dashboard.ui.Fonts
 import com.desk.dashboard.ui.Spacing
+import com.desk.dashboard.ui.Style
 import com.desk.dashboard.ui.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +28,8 @@ object AppearanceStore {
     private val SPACING = stringPreferencesKey("theme_spacing")
     private val FONTS = stringPreferencesKey("font_set")
     private val SCALE = floatPreferencesKey("text_scale")
+    private val STYLE = stringPreferencesKey("theme_style")
+    private val BEFORE_DOTS = stringPreferencesKey("theme_before_dots")
     private val STAMP = longPreferencesKey("font_stamp")
 
     fun flow(context: Context): Flow<Appearance> = context.prefs.data.map { p ->
@@ -40,8 +43,12 @@ object AppearanceStore {
             fonts = p[FONTS] ?: d.fonts,
             textScale = p[SCALE] ?: 1f,
             fontStamp = p[STAMP] ?: 0,
+            style = p.style(),
+            beforeDots = p[BEFORE_DOTS],
         )
     }.distinctUntilChanged()
+
+    private fun androidx.datastore.preferences.core.Preferences.style() = Style.entries.firstOrNull { it.name == this[STYLE] } ?: Style.CLASSIC
 
     suspend fun update(context: Context, block: (Appearance) -> Appearance) {
         context.prefs.edit { p ->
@@ -54,6 +61,8 @@ object AppearanceStore {
                 fonts = p[FONTS] ?: Fonts.technical.id,
                 textScale = p[SCALE] ?: 1f,
                 fontStamp = p[STAMP] ?: 0,
+                style = p.style(),
+                beforeDots = p[BEFORE_DOTS],
             )
             val n = block(cur)
             p[FAMILY] = n.family
@@ -64,6 +73,8 @@ object AppearanceStore {
             p[FONTS] = n.fonts
             p[SCALE] = n.textScale
             p[STAMP] = n.fontStamp
+            p[STYLE] = n.style.name
+            if (n.beforeDots != null) p[BEFORE_DOTS] = n.beforeDots else p.remove(BEFORE_DOTS)
         }
     }
 

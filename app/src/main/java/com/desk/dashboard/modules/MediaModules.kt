@@ -1,5 +1,13 @@
 package com.desk.dashboard.modules
 
+import com.desk.dashboard.ui.caps
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.unit.isSpecified
+import com.desk.dashboard.ui.LocalTileSize
+import com.desk.dashboard.ui.CellStrip
+import com.desk.dashboard.ui.Style
+import com.desk.dashboard.ui.Look
+import com.desk.dashboard.ui.or
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -102,6 +110,12 @@ object MusicModule : Module(
         val appName = app?.takeIf { it.isNotEmpty() }?.let { appLabel(context, it) }
         val choose = { overlay { MusicAppPicker(repo, onPick = { t.set("app", it); overlay(null) }) { overlay(null) } } }
 
+        val size = LocalTileSize.current
+        val large = access && playing != null && size.isSpecified && size.height > 150.dp && size.width > 260.dp
+        if (large && Look.style == Style.DOTS) return DotPlayer(playing, repo, appLabel(context, playing.pkg), showArt)
+        if (large && Look.style == Style.CELLS && playing.art != null && showArt && size.width > size.height * 1.7f) {
+            return SleevePlayer(playing, playing.art, repo, appLabel(context, playing.pkg))
+        }
         Tile(label(t), meta = playing?.let { appLabel(context, it.pkg) }) {
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val boxW = maxWidth; val boxH = maxHeight
@@ -147,18 +161,37 @@ object MusicModule : Module(
                         }
                     }
                     tiny || (maxWidth < 120.dp && maxHeight < 120.dp) -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                        CircleButton(if (playing.playing) DashIcons.pause else DashIcons.play, tc.ink, tc.fill, 40.dp, 14.dp) { repo.togglePlay() }
+                        CircleButton(if (playing.playing) DashIcons.pause else DashIcons.play, tc.ink, tc.fill, if (Look.style == Style.CLASSIC) 40.dp else min(40.dp, boxH), 14.dp) { repo.togglePlay() }
                         if (boxW > 110.dp) {
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Txt(playing.title, Type.display16, tc.ink)
-                                Txt(playing.artist, Type.meta, tc.muted)
+                                if (Look.style == Style.CLASSIC || boxH > 40.dp) Txt(playing.artist, Type.meta, tc.muted)
                             }
                         }
                     }
                     maxWidth > maxHeight * 1.4f || maxHeight < 200.dp -> WidePlayer(playing, repo, showArt, maxHeight)
                     else -> TallPlayer(playing, repo, showArt)
                 }
+            }
+        }
+    }
+
+    /** The cover as a full-height square against the tile's edge, like a sleeve; the track beside it. */
+    @Composable
+    private fun SleevePlayer(np: NowPlaying, art: androidx.compose.ui.graphics.ImageBitmap, repo: MediaRepo, app: String) {
+        val context = LocalContext.current
+        Row(Modifier.fillMaxSize()) {
+            Image(art, null, Modifier.fillMaxHeight().aspectRatio(1f).pressable({ openApp(context, np.pkg) }, 1f), contentScale = ContentScale.Crop)
+            Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = Dash.tilePadH, vertical = Dash.tilePadV)) {
+                Txt(app.caps(), Type.label, tc.muted)
+                Spacer(Modifier.weight(1f))
+                Txt(np.title, Type.display20.copy(fontSize = Type.display20.fontSize * 1.1f, lineHeight = Type.display20.fontSize * 1.25f), tc.ink, maxLines = 2)
+                Spacer(Modifier.height(4.dp))
+                Txt(listOf(np.artist, np.album).filter { it.isNotBlank() }.joinToString(" — "), Type.bodySmall, tc.muted)
+                Progress(np)
+                Spacer(Modifier.height(10.dp))
+                Controls(repo, np, 44.dp)
             }
         }
     }
@@ -238,7 +271,9 @@ object MusicModule : Module(
         }
         val frac = if (np.durationMs > 0) (pos.toFloat() / np.durationMs).coerceIn(0f, 1f) else 0f
         Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(tc.line)) {
+        val c = tc
+        if (Look.style != Style.CLASSIC) CellStrip(36, Modifier.fillMaxWidth().height(6.dp)) { if (it < frac * 36) c.accentFill else c.line }
+        else Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(tc.line)) {
             Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(tc.accentFill))
         }
         Spacer(Modifier.height(5.dp))
@@ -333,9 +368,9 @@ object AmbientModule : Module(
             if (maxWidth < 160.dp || maxHeight < 100.dp) {
                 // Compact: tap anywhere cycles Off → Noise → Rain.
                 Column(Modifier.fillMaxSize().pressable(Ambient::cycle).padding(10.dp)) {
-                    Txt("AMBIENT", Type.small.copy(letterSpacing = Type.label.letterSpacing), tc.ink)
+                    Txt("AMBIENT".or("Ambient"), Type.small.copy(letterSpacing = Type.label.letterSpacing), tc.ink)
                     Spacer(Modifier.weight(1f))
-                    Txt(mode.short, Type.display16, tc.ink)
+                    Txt(mode.short.or(mode.label), Type.display16, tc.ink)
                     Spacer(Modifier.height(5.dp))
                     Dots(mode)
                 }
@@ -351,7 +386,7 @@ object AmbientModule : Module(
                                     .border(1.dp, tc.ink.copy(alpha = 0.4f), Dash.smallShape)
                                     .pressable({ Ambient.set(m) }),
                                 contentAlignment = Alignment.Center,
-                            ) { Txt(m.short, Type.meta, if (on) tc.fill else tc.ink) }
+                            ) { Txt(m.short.or(m.label), Type.meta, if (on) tc.fill else tc.ink) }
                         }
                     }
                 }
@@ -382,6 +417,9 @@ object ControlsModule : Module(
         val context = LocalContext.current
         val actions = LocalDashActions.current
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = Dash.tilePadH, vertical = 8.dp)) {
+            if (Look.style == Style.DOTS && maxHeight > 170.dp) {
+                return@BoxWithConstraints DotControls(if (t.bool("lock", true) && maxWidth > 220.dp) ({ actions?.lock?.invoke() ?: Lock.lockOrAsk(context) }) else null)
+            }
             val boxW = maxWidth; val boxH = maxHeight
             val stacked = maxHeight > 90.dp
             if (stacked) {

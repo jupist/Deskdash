@@ -8,6 +8,6 @@
   Changes: cut 0:02–0:25.6 and 0:27.4–0:53.5 (skipping one louder moment), crossfaded together,
   end crossfaded into the start for a seamless loop, normalised, re-encoded to Ogg Vorbis.
   The derived file is under the same licence.
-- **Fonts** (SIL Open Font License): Share Tech Mono, Space Mono, Space Grotesk, DM Serif Display, DM Sans.
+- **Fonts** (SIL Open Font License): Share Tech Mono, Space Mono, Space Grotesk, DM Serif Display, DM Sans, Figtree.
 - **iCalendar parsing:** [biweekly](https://github.com/mangstadt/biweekly) (BSD 2-Clause).
 - **Quotes:** public-domain authors and traditional proverbs.

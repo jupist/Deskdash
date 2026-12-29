@@ -288,7 +288,7 @@ private fun HoldButton(text: String, onHold: (Boolean) -> Unit) {
     val hold by androidx.compose.runtime.rememberUpdatedState(onHold)
     var pressed by remember { mutableStateOf(false) }
     Txt(
-        text.uppercase(), Type.meta.copy(letterSpacing = Type.small.letterSpacing), if (pressed) Dash.onAccent else Dash.ink,
+        text.caps(), Type.meta.copy(letterSpacing = Type.small.letterSpacing), if (pressed) Dash.onAccent else Dash.ink,
         Modifier.clip(Dash.smallShape)
             .background(if (pressed) Dash.accent else androidx.compose.ui.graphics.Color.Transparent)
             .border(1.dp, Dash.accent, Dash.smallShape)

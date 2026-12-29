@@ -55,7 +55,7 @@ private val fieldPad = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
 @Composable
 fun Field(label: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Txt(label.uppercase(), Type.small.copy(letterSpacing = Type.label.letterSpacing), Dash.muted)
+        Txt(label.caps(), Type.small.copy(letterSpacing = Type.label.letterSpacing), Dash.muted)
         content()
     }
 }
@@ -135,7 +135,7 @@ fun <T> Dropdown(selected: T, options: List<T>, label: (T) -> String, onSelect: 
 @Composable
 fun MiniButton(text: String, color: Color = Dash.muted, border: Color = Dash.line, onClick: () -> Unit) {
     Txt(
-        text.uppercase(), Type.meta.copy(letterSpacing = Type.small.letterSpacing), color,
+        text.caps(), Type.meta.copy(letterSpacing = Type.small.letterSpacing), color,
         Modifier.clip(Dash.smallShape).border(1.dp, border, Dash.smallShape).pressable(onClick, 0.94f).padding(horizontal = 10.dp, vertical = 7.dp),
     )
 }
@@ -143,7 +143,7 @@ fun MiniButton(text: String, color: Color = Dash.muted, border: Color = Dash.lin
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Txt(
-        text.uppercase(), Type.label, Dash.onAccent,
+        text.caps(), Type.label, Dash.onAccent,
         modifier.clip(Dash.smallShape).background(Dash.accent).pressable(onClick, 0.95f).padding(horizontal = 16.dp, vertical = 11.dp),
     )
 }
@@ -182,7 +182,7 @@ fun DatePickerOverlay(initial: LocalDate?, min: LocalDate, onPick: (LocalDate) -
     var month by remember { mutableStateOf(YearMonth.from(initial ?: min)) }
     Overlay(onDismiss, 360.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Txt(month.format(monthTitle).uppercase(), Type.label, Dash.ink, Modifier.weight(1f))
+            Txt(month.format(monthTitle).caps(), Type.label, Dash.ink, Modifier.weight(1f))
             val canGoBack = month > YearMonth.from(min)
             MiniButton("‹", if (canGoBack) Dash.ink else Dash.line) { if (canGoBack) month = month.minusMonths(1) }
             Spacer(Modifier.width(8.dp))
@@ -245,13 +245,13 @@ fun TimePickerOverlay(initial: LocalTime?, onPick: (LocalTime) -> Unit, onClear:
             MiniButton("+1", Dash.ink) { t = t.plusMinutes(1) }
         }
         Spacer(Modifier.height(14.dp))
-        Txt("HOUR", Type.small, Dash.muted)
+        Txt("HOUR".or("Hour"), Type.small, Dash.muted)
         Spacer(Modifier.height(6.dp))
         ChipGrid((0..23).toList(), columns = 8, selected = { it == t.hour }, label = { "%02d".format(it) }) {
             t = t.withHour(it)
         }
         Spacer(Modifier.height(12.dp))
-        Txt("MINUTE", Type.small, Dash.muted)
+        Txt("MINUTE".or("Minute"), Type.small, Dash.muted)
         Spacer(Modifier.height(6.dp))
         ChipGrid((0..55 step 5).toList(), columns = 6, selected = { it == t.minute }, label = { ":%02d".format(it) }) {
             t = t.withMinute(it)

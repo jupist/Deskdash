@@ -1,5 +1,8 @@
 package com.desk.dashboard.modules
 
+import com.desk.dashboard.ui.Style
+import com.desk.dashboard.ui.Look
+import com.desk.dashboard.ui.caps
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -79,17 +82,23 @@ object ClockModule : Module(
 
     @Composable
     override fun Content(t: TileScope) {
+        if (t.str("face", "digital") == "analog") return AnalogClock(t)
         val seconds = t.bool("seconds", false)
         val now = if (seconds) rememberSecond().value else rememberMinute().value
         val (time, ampm) = timeText(now, t.uses24h(), seconds)
         val sample = (if (t.uses24h()) "00:00" else "10:00") + if (seconds) ":00" else ""
+        when (Look.style) {
+            Style.CLASSIC -> {}
+            Style.CELLS -> return CellClock(t, time, ampm, sample, now)
+            Style.DOTS -> return DotClock(t, time, ampm, sample, now)
+        }
         val showDate = t.bool("date", true)
         Tile(label(t)) {
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val boxW = maxWidth; val boxH = maxHeight
                 val wide = maxWidth > maxHeight * 2.2f
-                val date1 = now.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())).uppercase()
-                val date2 = now.format(DateTimeFormatter.ofPattern("dd MMM", Locale.getDefault())).uppercase()
+                val date1 = now.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())).caps()
+                val date2 = now.format(DateTimeFormatter.ofPattern("dd MMM", Locale.getDefault())).caps()
                 if (wide && showDate) {
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
                         FitText(time, Type.clock, tc.ink, Modifier.weight(1f).fillMaxSize(), sample = sample, maxSize = 220f)
@@ -117,6 +126,13 @@ object ClockModule : Module(
 
     @Composable
     override fun Settings(t: TileScope) {
+        SettingRow("Face") {
+            Segmented(listOf("digital", "analog"), t.str("face", "digital"), { it.replaceFirstChar(Char::uppercase) }) { t.set("face", it) }
+        }
+        if (t.str("face", "digital") == "analog") {
+            SwitchRow("Second hand", checked = t.bool("seconds", true), onToggle = { t.set("seconds", !t.bool("seconds", true)) })
+            return
+        }
         HoursSetting(t)
         SwitchRow("Show seconds", checked = t.bool("seconds", false), onToggle = { t.set("seconds", !t.bool("seconds", false)) })
         SwitchRow("Show date", checked = t.bool("date", true), onToggle = { t.set("date", !t.bool("date", true)) })

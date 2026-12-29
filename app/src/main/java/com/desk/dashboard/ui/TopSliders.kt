@@ -87,12 +87,28 @@ fun FlatSlider(
                 .padding(horizontal = reach),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Box(Modifier.fillMaxWidth().height(3.dp).background(tc.line))
-            Box(Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).height(3.dp).background(tc.accentFill))
-            Box(
-                Modifier.offset(x = (trackW - thumb) * value.coerceIn(0f, 1f))
-                    .size(thumb).clip(CircleShape).background(tc.ink)
-            )
+            val c = tc
+            val v = value.coerceIn(0f, 1f)
+            when (Look.style) {
+                Style.CLASSIC -> {
+                    Box(Modifier.fillMaxWidth().height(3.dp).background(tc.line))
+                    Box(Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).height(3.dp).background(tc.accentFill))
+                    Box(
+                        Modifier.offset(x = (trackW - thumb) * value.coerceIn(0f, 1f))
+                            .size(thumb).clip(CircleShape).background(tc.ink)
+                    )
+                }
+                Style.CELLS -> {
+                    // A meter, its last lit cell in ink.
+                    val count = (trackW / 9.dp).toInt().coerceIn(8, 48)
+                    val on = kotlin.math.ceil(v * count).toInt()
+                    CellStrip(count, Modifier.fillMaxWidth().height(14.dp)) { i -> when { i == on - 1 -> c.ink; i < on -> c.accentFill; else -> c.line } }
+                }
+                Style.DOTS -> {
+                    CellStrip((trackW / 7.dp).toInt().coerceAtLeast(8), Modifier.fillMaxWidth().height(7.dp)) { c.line }
+                    Box(Modifier.width(10.dp + (trackW - 10.dp) * v).height(10.dp).clip(CircleShape).background(c.ink))
+                }
+            }
         }
     }
 }
@@ -113,6 +129,13 @@ private fun LabeledSlider(
 /** Volume (STREAM_MUSIC) slider; follows hardware volume key changes too. */
 @Composable
 fun VolumeSlider(modifier: Modifier = Modifier, fill: Boolean = false) {
+    val (v, set) = rememberVolume()
+    LabeledSlider(DashIcons.volume, v, modifier = modifier, fill = fill, onChange = set)
+}
+
+/** The media volume, 0 to 1, and how to set it. */
+@Composable
+fun rememberVolume(): Pair<Float, (Float) -> Unit> {
     val context = LocalContext.current
     val audio = remember { context.getSystemService(AudioManager::class.java) }
     val max = remember { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).toFloat() }
@@ -120,10 +143,10 @@ fun VolumeSlider(modifier: Modifier = Modifier, fill: Boolean = false) {
     val filter = remember { IntentFilter("android.media.VOLUME_CHANGED_ACTION") }
     SystemBroadcast(filter) { v = audio.getStreamVolume(AudioManager.STREAM_MUSIC) / max }
 
-    LabeledSlider(DashIcons.volume, v, modifier = modifier, fill = fill, onChange = {
+    return v to {
         v = it
         audio.setStreamVolume(AudioManager.STREAM_MUSIC, (it * max).roundToInt(), 0)
-    })
+    }
 }
 
 /**
@@ -133,22 +156,26 @@ fun VolumeSlider(modifier: Modifier = Modifier, fill: Boolean = false) {
  */
 @Composable
 fun BrightnessSlider(modifier: Modifier = Modifier, fill: Boolean = false) {
+    val (v, set) = rememberBrightness()
+    LabeledSlider(DashIcons.sun, v, modifier = modifier, fill = fill, onChange = set)
+}
+
+/** The screen brightness, 0 to 1, and how to set it. */
+@Composable
+fun rememberBrightness(): Pair<Float, (Float) -> Unit> {
     val context = LocalContext.current
     val activity = context as? Activity // null in the screensaver, which has no window of ours to dim
     var v by remember { mutableFloatStateOf(readBrightness(context)) }
 
-    LabeledSlider(
-        DashIcons.sun, v, modifier = modifier, fill = fill,
-        onChange = {
-            v = it
-            activity?.window?.let { w ->
-                val lp = w.attributes
-                lp.screenBrightness = it.coerceAtLeast(0.01f)
-                w.attributes = lp
-            }
-            if (Settings.System.canWrite(context)) writeBrightness(context, it)
-        },
-    )
+    return v to {
+        v = it
+        activity?.window?.let { w ->
+            val lp = w.attributes
+            lp.screenBrightness = it.coerceAtLeast(0.01f)
+            w.attributes = lp
+        }
+        if (Settings.System.canWrite(context)) writeBrightness(context, it)
+    }
 }
 
 private fun readBrightness(context: Context): Float =

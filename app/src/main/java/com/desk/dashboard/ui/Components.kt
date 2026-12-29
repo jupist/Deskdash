@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -87,7 +88,7 @@ fun Tile(
 fun TileHeader(label: String, meta: String?, ink: Color = tc.ink, metaColor: Color = tc.muted) {
     // The label keeps its full width; the meta text gives way (ellipsis) on narrow tiles.
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Txt(label.uppercase(), Type.label, ink)
+        Txt(label.caps(), Type.label, if (Look.style == Style.DOTS) tc.muted else ink)
         if (meta != null) {
             Spacer(Modifier.width(10.dp))
             Txt(meta, Type.label.copy(letterSpacing = Type.meta.letterSpacing, textAlign = TextAlign.End), metaColor, Modifier.weight(1f))
@@ -168,7 +169,7 @@ fun Modifier.pressable(onClick: () -> Unit, scaleTo: Float = 0.96f, enabled: Boo
 fun OutlineButton(text: String, icon: ImageVector? = null, onClick: () -> Unit) {
     Row(
         Modifier
-            .border(1.dp, Dash.line, Dash.smallShape)
+            .buttonEdge()
             .clip(Dash.smallShape)
             .pressable(onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -176,16 +177,20 @@ fun OutlineButton(text: String, icon: ImageVector? = null, onClick: () -> Unit) 
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (icon != null) Icon(icon, Dash.ink, 14.dp)
-        Txt(text.uppercase(), Type.label.copy(letterSpacing = Type.small.letterSpacing), Dash.ink)
+        Txt(text.caps(), Type.label.copy(letterSpacing = Type.small.letterSpacing), Dash.ink)
     }
 }
+
+/** Bar buttons: outlined in Classic, filled in the other styles. */
+private fun Modifier.buttonEdge() =
+    if (Look.style == Style.CLASSIC) border(1.dp, Dash.line, Dash.smallShape) else background(Dash.tile, Dash.smallShape)
 
 /** Square icon-only button for bars. */
 @Composable
 fun IconButton(icon: ImageVector, tint: Color = Dash.ink, size: Dp = 36.dp, iconSize: Dp = 16.dp, outline: Boolean = true, onClick: () -> Unit) {
     Box(
         Modifier.size(size)
-            .let { if (outline) it.border(1.dp, Dash.line, Dash.smallShape) else it }
+            .let { if (outline) it.buttonEdge() else it }
             .clip(Dash.smallShape)
             .pressable(onClick, 0.9f),
         contentAlignment = Alignment.Center,
@@ -223,7 +228,7 @@ fun Switch(checked: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier
     Box(
         modifier
             .size(52.dp, 30.dp)
-            .clip(RoundedCornerShape(15.dp))
+            .clip(if (Look.style == Style.CELLS && Look.corners == Corners.SQUARE) RectangleShape else RoundedCornerShape(15.dp))
             .background(track)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -235,7 +240,7 @@ fun Switch(checked: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier
             Modifier
                 .offset(x = x, y = 3.dp)
                 .size(24.dp)
-                .clip(CircleShape)
+                .clip(if (Look.style == Style.CELLS && Look.corners == Corners.SQUARE) RectangleShape else CircleShape)
                 .background(if (checked) Dash.onAccent else Dash.muted)
         )
     }
@@ -247,7 +252,7 @@ fun DotGrid(color: Color = Dash.ink, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         repeat(3) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                repeat(3) { Box(Modifier.size(4.dp).background(color)) }
+                repeat(3) { Box(Modifier.size(4.dp).background(color, if (Look.style == Style.DOTS) CircleShape else RectangleShape)) }
             }
         }
     }

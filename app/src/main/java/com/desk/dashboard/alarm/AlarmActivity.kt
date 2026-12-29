@@ -1,5 +1,6 @@
 package com.desk.dashboard.alarm
 
+import com.desk.dashboard.ui.caps
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -82,11 +83,11 @@ private fun AlarmScreen(label: String, snoozeMinutes: Int?, onStop: () -> Unit, 
         Column(
             Modifier.fillMaxWidth().weight(1.2f).clip(Dash.shape).background(Dash.accent).padding(horizontal = 32.dp, vertical = 24.dp),
         ) {
-            Txt(label.uppercase(), Type.label, Dash.onAccent)
+            Txt(label.caps(), Type.label, Dash.onAccent)
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 Txt(now.format(hhmm), Type.clock.copy(fontSize = 160.sp, lineHeight = 140.sp), Dash.onAccent, Modifier.weight(1f))
-                Txt(now.format(day).uppercase(), Type.body.copy(fontSize = 18.sp, lineHeight = 22.sp), Dash.onAccent)
+                Txt(now.format(day).caps(), Type.body.copy(fontSize = 18.sp, lineHeight = 22.sp), Dash.onAccent)
             }
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(Dash.gap)) {
@@ -104,6 +105,6 @@ private fun BigButton(text: String, fill: Color, ink: Color, outline: Color?, mo
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Txt(text.uppercase(), Type.secondary.copy(fontSize = 34.sp, lineHeight = 38.sp), ink)
+        Txt(text.caps(), Type.secondary.copy(fontSize = 34.sp, lineHeight = 38.sp), ink)
     }
 }

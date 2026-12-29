@@ -221,7 +221,7 @@ private fun PermRow(title: String, why: String, granted: Boolean, grant: () -> U
     SettingRow(title, why) { if (granted) Granted() else MiniButton("Grant", Dash.ink, Dash.accent, grant) }
 
 @Composable
-private fun Granted() = Txt("GRANTED", Type.meta.copy(letterSpacing = Type.small.letterSpacing), Dash.accentText)
+private fun Granted() = Txt("GRANTED".or("Granted"), Type.meta.copy(letterSpacing = Type.small.letterSpacing), Dash.accentText)
 
 private fun pkg(context: Context) = Uri.parse("package:${context.packageName}")
 
@@ -256,7 +256,7 @@ fun BatteryPrompt(cfg: DisplayConfig) {
     val samsung = remember { Device.samsungSleepIntent(context) }
 
     Overlay(onDismiss = done, width = 480.dp) {
-        Txt("KEEP DESKDASH AWAKE", Type.label, Dash.ink)
+        Txt("KEEP DESKDASH AWAKE".or("Keep Deskdash awake"), Type.label, Dash.ink)
         Spacer(Modifier.height(14.dp))
         Txt(
             "Android may put Deskdash to sleep in the background, which can stop the clock, music tile and " +

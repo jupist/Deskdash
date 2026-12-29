@@ -81,7 +81,7 @@ internal fun Section(title: String?, modifier: Modifier = Modifier, content: @Co
     Column(modifier.fillMaxWidth().clip(Dash.shape).background(Dash.tile).padding(horizontal = Dash.tilePadH, vertical = Dash.tilePadV)) {
         // Pages with a single section skip its title: the page title already says it.
         if (title != null) {
-            Txt(title.uppercase(), Type.label, Dash.ink)
+            Txt(title.caps(), Type.label, Dash.ink)
             Spacer(Modifier.height(14.dp))
         }
         content()
@@ -151,7 +151,7 @@ internal fun DatesSection(showOverlay: ((@Composable () -> Unit)?) -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Txt(e.date.format(ddMon).uppercase(), Type.display16.copy(fontSize = 15.sp), Dash.ink, Modifier.width(64.dp))
+                        Txt(e.date.format(ddMon).caps(), Type.display16.copy(fontSize = 15.sp), Dash.ink, Modifier.width(64.dp))
                         Txt(e.title, Type.body, if (e.id == form.editingId) Dash.accentText else Dash.ink, Modifier.weight(1f))
                         if (confirmDelete == e.id) {
                             Txt("Delete?", Type.meta, Dash.ink)
@@ -171,7 +171,7 @@ internal fun DatesSection(showOverlay: ((@Composable () -> Unit)?) -> Unit) {
             }
         }
 
-        Txt(if (form.editingId == null) "ADD A DATE" else "EDIT DATE", Type.small, Dash.muted)
+        Txt(if (form.editingId == null) "ADD A DATE".or("Add a date") else "EDIT DATE".or("Edit date"), Type.small, Dash.muted)
         Spacer(Modifier.height(10.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Field("Title") {
@@ -365,7 +365,7 @@ private fun accountLabel(account: String, type: String) = when (type) {
     "LOCAL" -> "On this tablet"
     "com.osp.app.signin" -> "Samsung account"
     else -> account.ifBlank { type }
-}.let { if ('@' in it) it else it.uppercase() } // email addresses keep their case
+}.let { if ('@' in it) it else it.caps() } // email addresses keep their case
 
 @Composable
 private fun Checkbox(checked: Boolean) {

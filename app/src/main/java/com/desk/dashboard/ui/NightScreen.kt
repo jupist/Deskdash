@@ -75,7 +75,9 @@ fun NightScreen(cfg: DisplayConfig?, onTap: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            FitText(
+            if (Look.style != Style.CLASSIC) MatrixText(
+                time, NightInk, Modifier.fillMaxWidth().fillMaxHeight(0.42f), if (seconds) "00:00:00" else "00:00", maxPitch = 16f, alignment = Alignment.BottomCenter,
+            ) else FitText(
                 time, Type.clock, NightInk, Modifier.fillMaxWidth().fillMaxHeight(0.5f),
                 sample = (if (h24) "00:00" else "10:00") + if (seconds) ":00" else "", maxSize = 260f,
                 alignment = Alignment.BottomCenter,
@@ -86,12 +88,12 @@ fun NightScreen(cfg: DisplayConfig?, onTap: () -> Unit) {
             next?.let { e ->
                 Spacer(Modifier.height(8.dp))
                 val (t, ap) = timeText(e.start, h24)
-                val day = if (e.start.toLocalDate() != now.toLocalDate()) "TMRW " else ""
+                val day = if (e.start.toLocalDate() != now.toLocalDate()) "TMRW ".or("Tomorrow ") else ""
                 Row {
                     val style = Type.label.copy(fontSize = 14.sp, lineHeight = 20.sp)
-                    Txt("$day$t${ap?.let { " $it" } ?: ""}".uppercase(), style, NightMuted)
+                    Txt("$day$t${ap?.let { " $it" } ?: ""}".caps(), style, NightMuted)
                     Spacer(Modifier.width(14.dp))
-                    Txt(e.title.uppercase(), style, NightMuted)
+                    Txt(e.title.caps(), style, NightMuted)
                 }
             }
         }
@@ -102,12 +104,12 @@ private fun alarmLine(c: AlarmConfig?, today: LocalDate): String {
     c ?: return ""
     val at = c.snoozeAt?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDateTime() }
         ?: if (c.enabled) c.next() else null
-    at ?: return "NO ALARM"
+    at ?: return "NO ALARM".or("No alarm")
     val day = when (at.toLocalDate()) {
-        today -> "TODAY"
-        today.plusDays(1) -> "TMRW"
-        else -> at.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase()
+        today -> "TODAY".or("Today")
+        today.plusDays(1) -> "TMRW".or("Tomorrow")
+        else -> at.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).caps()
     }
-    val what = if (c.snoozeAt != null) "SNOOZED" else "ALARM"
+    val what = if (c.snoozeAt != null) "SNOOZED".or("Snoozed") else "ALARM".or("Alarm")
     return "$what  $day ${at.format(hhmm)}"
 }

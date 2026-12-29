@@ -1,5 +1,11 @@
 package com.desk.dashboard.modules
 
+import com.desk.dashboard.ui.MatrixText
+import com.desk.dashboard.ui.DotBlock
+import com.desk.dashboard.ui.Figure
+import com.desk.dashboard.ui.Style
+import com.desk.dashboard.ui.Look
+import com.desk.dashboard.ui.caps
 import androidx.compose.runtime.rememberCoroutineScope
 import com.desk.dashboard.tasks.GoogleTasks
 import com.desk.dashboard.tasks.TaskList
@@ -131,17 +137,25 @@ object TimerModule : Module(
             if (maxWidth < 150.dp || maxHeight < 100.dp) {
                 // Compact: the time, tap to start or pause.
                 Column(Modifier.fillMaxSize().pressable({ toggle(context, t, s) }).padding(10.dp)) {
-                    Txt(label(t).uppercase(), Type.small.copy(letterSpacing = Type.label.letterSpacing), tc.ink)
+                    Txt(label(t).caps(), Type.small.copy(letterSpacing = Type.label.letterSpacing), tc.ink)
                     Spacer(Modifier.weight(1f))
-                    FitText(shown, Type.display16, if (s.running || s.done) tc.ink else tc.muted, Modifier.fillMaxWidth().weight(1f), sample = "00:00", maxSize = 40f)
+                    Figure(shown, Type.display16, if (s.running || s.done) tc.ink else tc.muted, Modifier.fillMaxWidth().weight(if (Look.style == Style.CLASSIC) 1f else 2f), sample = "00:00", maxSize = 40f, maxPitch = 6f)
                 }
                 return@BoxWithConstraints
             }
             Tile(label(t), meta = meta, metaColor = if (s.done) tc.accent else tc.muted) {
-                Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.Bottom) {
-                    FitText(shown, Type.big, tc.ink, Modifier.weight(1f).fillMaxHeight(), sample = if (mode == "stopwatch") "00:00.0" else "00:00", maxSize = 96f)
+                if (Look.style == Style.DOTS && mode != "stopwatch" && boxH > 180.dp) {
+                    // What's left, in dots.
+                    val length = when { mode == "timer" -> lastLength(t); s.phase == "work" -> workMs(t); else -> breakMs(t) }
+                    Spacer(Modifier.height(12.dp))
+                    DotBlock(3, s.remainingNow(now) / length.toFloat(), tc.ink, tc.line, Modifier.fillMaxWidth().height(24.dp))
+                }
+                val stacked = Look.style == Style.DOTS && boxW < 280.dp && boxH > 180.dp
+                if (stacked) MatrixText(shown, tc.ink, Modifier.fillMaxWidth().weight(1f).padding(top = 12.dp), sample = "00:00", maxPitch = 5f, alignment = Alignment.CenterStart)
+                Row(Modifier.fillMaxWidth().let { if (stacked) it else it.weight(1f) }, verticalAlignment = Alignment.Bottom) {
+                    if (stacked) Spacer(Modifier.weight(1f)) else Figure(shown, Type.big, tc.ink, Modifier.weight(1f).fillMaxHeight(), sample = if (mode == "stopwatch") "00:00.0" else "00:00", maxSize = 96f, maxPitch = 8f)
                     Spacer(Modifier.width(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = if (stacked) 0.dp else 4.dp)) {
                         CircleButton(DashIcons.refresh, tc.fill, tc.ink, 38.dp, 14.dp, outline = tc.line) {
                             Timers.reset(context, t.id, if (mode == "focus") workMs(t).also { Timers.set(context, t.id) { st -> st.copy(phase = "work") } } else lastLength(t))
                         }

@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 fun SettingsCard(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth()) {
         if (title != null) {
-            Txt(title.uppercase(), Type.small.copy(letterSpacing = Type.label.letterSpacing), Dash.muted, Modifier.padding(start = 4.dp, bottom = 8.dp))
+            Txt(title.caps(), Type.small.copy(letterSpacing = Type.label.letterSpacing), Dash.muted, Modifier.padding(start = 4.dp, bottom = 8.dp))
         }
         Column(
             Modifier.fillMaxWidth().clip(Dash.shape).background(Dash.tile)
@@ -105,7 +105,7 @@ fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, modifier:
                 Modifier.background(bg).clickable { onSelect(o) }.padding(horizontal = 12.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Txt(label(o).uppercase(), Type.meta.copy(letterSpacing = Type.small.letterSpacing, textAlign = TextAlign.Center), if (on) Dash.onAccent else Dash.ink)
+                Txt(label(o).caps(), Type.meta.copy(letterSpacing = Type.small.letterSpacing, textAlign = TextAlign.Center), if (on) Dash.onAccent else Dash.ink)
             }
             if (i < options.lastIndex) Box(Modifier.width(1.dp).height(30.dp).background(Dash.line))
         }

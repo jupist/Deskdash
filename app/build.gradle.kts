@@ -51,6 +51,23 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                it.maxHeapSize = "2g"
+                // -Pscreenshots=<folder> records screenshots there; without it those tests are skipped.
+                (project.findProperty("screenshots") as String?)?.let { dir ->
+                    it.systemProperty("deskdash.screenshots", rootProject.file(dir).absolutePath)
+                    it.systemProperty("roborazzi.test.record", "true")
+                    it.outputs.upToDateWhen { false }
+                }
+            }
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -88,4 +105,13 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:21.3.0")
 
     testImplementation("junit:junit:4.13.2")
+    // Renders screens to PNG on the JVM (see ScreenshotTest).
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation(composeBom)
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.84.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.84.0")
 }

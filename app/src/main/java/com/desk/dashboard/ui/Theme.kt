@@ -70,9 +70,15 @@ object Palettes {
         Palette(true, c(0x0E0E0E), c(0x1A1A1A), c(0xEDEDED), c(0x8A8A8A), c(0x2C2C2C), c(0x3A3A3A), c(0xD6D6D6), c(0xF2F2F2), c(0xCFCFCF), c(0x1A1A1A)),
         Palette(false, c(0xE7E7E5), c(0xF7F7F5), c(0x161616), c(0x727272), c(0xD4D4D2), c(0x222222), c(0x222222), c(0xF7F7F5), c(0x3A3A3A), c(0xF2F2F2)),
     )
+    /** Black and white only; goes with the Dots style. */
+    val mono = ThemeFamily(
+        "mono", "Mono",
+        Palette(true, c(0x000000), c(0x131313), c(0xF4F4F4), c(0x8F8F8F), c(0x363636), c(0xF4F4F4), c(0xF4F4F4), c(0x111111), c(0x262626), c(0xF4F4F4)),
+        Palette(false, c(0xE4E4E1), c(0xFBFBFA), c(0x121212), c(0x6F6F6F), c(0xD3D3D0), c(0x121212), c(0x121212), c(0xFAFAFA), c(0xD9D9D6), c(0x121212)),
+    )
     const val DYNAMIC = "dynamic"
 
-    val builtIn = listOf(slate, forest, ember, graphite)
+    val builtIn = listOf(slate, forest, ember, graphite, mono)
 
     /** Material You colours from the wallpaper (Android 12+); null on older versions. */
     fun dynamic(context: Context): ThemeFamily? {
@@ -105,8 +111,25 @@ enum class Spacing(val label: String, val gap: Dp, val padH: Dp, val padV: Dp) {
     COMPACT("Compact", 8.dp, 14.dp, 12.dp), NORMAL("Normal", 12.dp, 20.dp, 18.dp), AIRY("Airy", 16.dp, 24.dp, 22.dp)
 }
 
+/** How tiles are drawn. Works with any colour theme; each keeps its own arrangement of tiles. */
+enum class Style(val label: String, val hint: String) {
+    CLASSIC("Classic", "Clean type and thin lines"),
+    CELLS("Cells", "A flip board of squares"),
+    DOTS("Dots", "Dotted figures, black and white"),
+}
+
 /** A display face (numbers, clock, titles) and a text face (labels, body). */
-class FontSet(val id: String, val name: String, val display: FontFamily, val text: FontFamily, val displayWeight: FontWeight? = null)
+class FontSet(val id: String, val name: String, val display: FontFamily, val text: FontFamily, val displayWeight: FontWeight? = null,
+    /** Labels in tracked capitals; otherwise in sentence case. */
+    val caps: Boolean = true,
+    /** Evens out faces that look smaller than others at the same size. */
+    val scale: Float = 1f,
+)
+
+/** Capitals for labels, if the current fonts use them. */
+fun String.caps(): String = if (Look.fonts.caps) uppercase() else this
+/** This text (written in capitals) where the fonts use them, else [plain]. */
+fun String.or(plain: String): String = if (Look.fonts.caps) this else plain
 
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 object Fonts {
@@ -124,8 +147,14 @@ object Fonts {
         FontFamily(Font(R.font.dm_serif_display)),
         FontFamily(Font(R.font.dm_sans, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(420)))),
     )
+    val soft = FontSet(
+        "soft", "Soft",
+        FontFamily(Font(R.font.figtree, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(450)))),
+        FontFamily(Font(R.font.figtree, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(420)))),
+        caps = false, scale = 1.14f,
+    )
     const val CUSTOM = "custom"
-    val builtIn = listOf(technical, grotesk, editorial)
+    val builtIn = listOf(technical, grotesk, editorial, soft)
 
     /** User-picked font files (copied into app storage); a missing one falls back to Technical. */
     fun custom(context: Context): FontSet {
@@ -149,7 +178,24 @@ data class Appearance(
     val textScale: Float = 1f,
     /** Bumped when a custom font file changes, so it's reloaded. */
     val fontStamp: Long = 0,
-)
+    val style: Style = Style.CLASSIC,
+    /** Colours, corners and fonts to go back to when leaving Dots, which brings its own. */
+    val beforeDots: String? = null,
+) {
+    /** Switches style. Dots comes with a matching look; leaving it puts the previous one back. */
+    fun withStyle(new: Style): Appearance = when {
+        new == style -> this
+        new == Style.DOTS -> copy(
+            style = new, beforeDots = "$family|${corners.name}|$fonts",
+            family = Palettes.mono.id, corners = Corners.ROUND, fonts = Fonts.soft.id,
+        )
+        style == Style.DOTS && beforeDots != null -> {
+            val (f, c, t) = beforeDots.split('|')
+            copy(style = new, beforeDots = null, family = f, corners = Corners.entries.firstOrNull { it.name == c } ?: corners, fonts = t)
+        }
+        else -> copy(style = new)
+    }
+}
 
 /**
  * The live look. Values are snapshot state, so anything reading [Dash] or [Type] during
@@ -166,6 +212,8 @@ object Look {
     var corners by mutableStateOf(Corners.SQUARE)
         private set
     var spacing by mutableStateOf(Spacing.NORMAL)
+        private set
+    var style by mutableStateOf(Style.CLASSIC)
         private set
     var textScale by mutableFloatStateOf(1f)
         private set
@@ -186,6 +234,7 @@ object Look {
         nightPalette = family.dark
         corners = a.corners
         spacing = a.spacing
+        style = a.style
         textScale = a.textScale
         fonts = if (a.fonts == Fonts.CUSTOM) {
             if (customFonts == null || loadedStamp != a.fontStamp) {
@@ -216,6 +265,8 @@ object Dash {
     val alt get() = Look.palette.alt
     val onAlt get() = Look.palette.onAlt
     val danger get() = if (Look.palette.dark) Color(0xFFE07A6B) else Color(0xFFB3412F)
+    /** Marks the present moment: red in the Dots style, its one colour. */
+    val now get() = if (Look.style == Style.DOTS) Color(0xFFE5372E) else ink
     val scrim get() = Color(0xCC000000)
     val isDark get() = Look.palette.dark
 
@@ -232,16 +283,18 @@ object Dash {
 val Display: FontFamily get() = Look.fonts.display
 val Mono: FontFamily get() = Look.fonts.text
 
-private fun sz(v: Float): TextUnit = (v * Look.textScale).sp
+private fun sz(v: Float): TextUnit = (v * Look.textScale * Look.fonts.scale).sp
+/** Letter spacing for the tracked, monospaced look; faces in sentence case keep their own. */
+private fun track(v: Double): TextUnit = if (Look.fonts.caps) v.em else 0.em
 
 object Type {
-    /** Tile labels: uppercase (apply .uppercase() to the text), 0.1 em tracking. */
-    val label get() = TextStyle(fontFamily = Mono, fontSize = sz(11f), letterSpacing = 0.1.em, lineHeight = sz(14f))
-    val meta get() = TextStyle(fontFamily = Mono, fontSize = sz(10f), letterSpacing = 0.06.em, lineHeight = sz(13f))
-    val small get() = TextStyle(fontFamily = Mono, fontSize = sz(9f), letterSpacing = 0.08.em, lineHeight = sz(12f))
-    val body get() = TextStyle(fontFamily = Mono, fontSize = sz(13f), letterSpacing = 0.04.em, lineHeight = sz(17f))
-    val bodySmall get() = TextStyle(fontFamily = Mono, fontSize = sz(12f), letterSpacing = 0.04.em, lineHeight = sz(16f))
-    val title get() = TextStyle(fontFamily = Mono, fontSize = sz(15f), letterSpacing = 0.02.em, lineHeight = sz(20f))
+    /** Tile labels: capitals if the fonts use them (apply .caps() to the text), 0.1 em tracking. */
+    val label get() = TextStyle(fontFamily = Mono, fontSize = sz(11f), letterSpacing = track(0.1), lineHeight = sz(14f))
+    val meta get() = TextStyle(fontFamily = Mono, fontSize = sz(10f), letterSpacing = track(0.06), lineHeight = sz(13f))
+    val small get() = TextStyle(fontFamily = Mono, fontSize = sz(9f), letterSpacing = track(0.08), lineHeight = sz(12f))
+    val body get() = TextStyle(fontFamily = Mono, fontSize = sz(13f), letterSpacing = track(0.04), lineHeight = sz(17f))
+    val bodySmall get() = TextStyle(fontFamily = Mono, fontSize = sz(12f), letterSpacing = track(0.04), lineHeight = sz(16f))
+    val title get() = TextStyle(fontFamily = Mono, fontSize = sz(15f), letterSpacing = track(0.02), lineHeight = sz(20f))
 
     val clock get() = TextStyle(fontFamily = Display, fontSize = 104.sp, lineHeight = 94.sp, letterSpacing = (-0.02).em)
     val big get() = TextStyle(fontFamily = Display, fontSize = 60.sp, lineHeight = 60.sp, letterSpacing = (-0.01).em)

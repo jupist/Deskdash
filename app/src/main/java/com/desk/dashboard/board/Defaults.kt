@@ -1,5 +1,7 @@
 package com.desk.dashboard.board
 
+import com.desk.dashboard.ui.Look
+import com.desk.dashboard.ui.Style
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -14,7 +16,11 @@ object Defaults {
             JsonObject(cfg.associate { (k, v) -> k to (if (v is Boolean) JsonPrimitive(v) else JsonPrimitive(v.toString())) }),
         )
 
-    val landscape = GridLayout(
+    /** The current style's starting layouts. */
+    val landscape get() = when (Look.style) { Style.CLASSIC -> classicLandscape; Style.CELLS -> cellsLandscape; Style.DOTS -> dotsLandscape }
+    val portrait get() = when (Look.style) { Style.CLASSIC -> classicPortrait; Style.CELLS -> cellsPortrait; Style.DOTS -> dotsPortrait }
+
+    private val classicLandscape = GridLayout(
         12, 6,
         listOf(
             t("clock", 0, 0, 5, 2, "ACCENT"),
@@ -28,7 +34,7 @@ object Defaults {
         ),
     )
 
-    val portrait = GridLayout(
+    private val classicPortrait = GridLayout(
         5, 10,
         listOf(
             t("clock", 0, 0, 5, 2, "ACCENT"),
@@ -38,6 +44,69 @@ object Defaults {
             t("countdown", 0, 6, 5, 2),
             t("music", 0, 8, 4, 2),
             t("ambient", 4, 8, 1, 2, "ALT"),
+        ),
+    )
+
+    private val cellsLandscape = GridLayout(
+        12, 6,
+        listOf(
+            t("clock", 0, 0, 7, 3, "ACCENT"),
+            t("weather", 7, 0, 5, 2),
+            t("alarm", 7, 2, 3, 1),
+            t("timer", 10, 2, 1, 1),
+            t("ambient", 11, 2, 1, 1, "ALT"),
+            t("dayline", 0, 3, 12, 1),
+            t("music", 0, 4, 5, 2),
+            t("agenda", 5, 4, 4, 2),
+            t("countdown", 9, 4, 3, 2),
+        ),
+    )
+
+    private val cellsPortrait = GridLayout(
+        5, 10,
+        listOf(
+            t("clock", 0, 0, 5, 2, "ACCENT"),
+            t("dayline", 0, 2, 5, 1),
+            t("weather", 0, 3, 5, 2),
+            t("agenda", 0, 5, 3, 2),
+            t("countdown", 3, 5, 2, 2),
+            t("music", 0, 7, 5, 2),
+            t("alarm", 0, 9, 3, 1),
+            t("timer", 3, 9, 1, 1),
+            t("ambient", 4, 9, 1, 1, "ALT"),
+        ),
+    )
+
+    private val dotsLandscape = GridLayout(
+        12, 6,
+        listOf(
+            t("clock", 0, 0, 6, 3),
+            t("weather", 6, 0, 2, 2),
+            t("clock", 8, 0, 2, 2, "PLAIN", "face" to "analog"),
+            t("controls", 10, 0, 2, 4),
+            t("alarm", 6, 2, 4, 1),
+            t("music", 0, 3, 4, 2),
+            t("system", 0, 5, 2, 1),
+            t("ambient", 2, 5, 2, 1),
+            t("agenda", 4, 3, 3, 3),
+            t("countdown", 7, 3, 3, 3),
+            t("timer", 10, 4, 2, 2),
+        ),
+    )
+
+    private val dotsPortrait = GridLayout(
+        5, 10,
+        listOf(
+            t("clock", 0, 0, 5, 3),
+            t("weather", 0, 3, 2, 2),
+            t("clock", 2, 3, 2, 2, "PLAIN", "face" to "analog"),
+            t("timer", 4, 3, 1, 1),
+            t("ambient", 4, 4, 1, 1),
+            t("music", 0, 5, 5, 2),
+            t("agenda", 0, 7, 3, 2),
+            t("countdown", 3, 7, 2, 2),
+            t("alarm", 0, 9, 3, 1),
+            t("system", 3, 9, 2, 1),
         ),
     )
 

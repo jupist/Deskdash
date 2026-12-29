@@ -10,6 +10,7 @@ import com.desk.dashboard.modules.AmbientModule
 import com.desk.dashboard.modules.ChecklistModule
 import com.desk.dashboard.modules.ClockModule
 import com.desk.dashboard.modules.ControlsModule
+import com.desk.dashboard.modules.DayLineModule
 import com.desk.dashboard.modules.CountdownModule
 import com.desk.dashboard.modules.FavouriteAppsModule
 import com.desk.dashboard.modules.RecentAppsModule
@@ -121,7 +122,7 @@ object Modules {
         listOf(
             ClockModule, AgendaModule, CountdownModule, WeatherModule, MusicModule, AlarmModule,
             TimerModule, ChecklistModule, NoteModule, WorldClockModule, PhotoModule, QuoteModule,
-            FavouriteAppsModule, RecentAppsModule, AmbientModule, ShortcutModule, SystemModule, ControlsModule,
+            FavouriteAppsModule, RecentAppsModule, AmbientModule, ShortcutModule, SystemModule, ControlsModule, DayLineModule,
         )
     }
 
