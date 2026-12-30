@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -32,6 +33,15 @@ data class DisplayConfig(
     val nightSeconds: Boolean = false,
     /** Burn-in protection (OLED): "off", "shift" (move the picture), or "grid" (move + alternating pixel grid). */
     val burnIn: String = "off",
+    /** Photo mode: the folder (a tree uri), and minutes without a touch before it starts (0 = never). */
+    val photoFolder: String? = null,
+    val photoIdle: Int = 0,
+    val photoEvery: Int = 60,
+    val photoFit: String = "crop",
+    val photoShuffle: Boolean = true,
+    val photoClock: Boolean = true,
+    val photoInfo: Boolean = true,
+    val photoDream: Boolean = false,
     val onboarded: Boolean = false,
 ) {
     /** True when [t] falls in the night window; the window may wrap past midnight. */
@@ -62,6 +72,14 @@ object DisplaySettings {
     private val nightSeconds = booleanPreferencesKey("night_seconds")
     private val pixelShift = booleanPreferencesKey("pixel_shift") // before burn_in existed
     private val burnIn = stringPreferencesKey("burn_in")
+    private val photoFolder = stringPreferencesKey("photo_folder")
+    private val photoIdle = intPreferencesKey("photo_idle")
+    private val photoEvery = intPreferencesKey("photo_every")
+    private val photoFit = stringPreferencesKey("photo_fit")
+    private val photoShuffle = booleanPreferencesKey("photo_shuffle")
+    private val photoClock = booleanPreferencesKey("photo_clock")
+    private val photoInfo = booleanPreferencesKey("photo_info")
+    private val photoDream = booleanPreferencesKey("photo_dream")
     private val onboarded = booleanPreferencesKey("onboarded")
 
     /** Last known settings, read once at app start, so the first frame needn't wait for storage. */
@@ -85,6 +103,14 @@ object DisplaySettings {
             nightEvent = p[nightEvent] ?: true,
             nightSeconds = p[nightSeconds] ?: false,
             burnIn = p[burnIn] ?: if (p[pixelShift] == true) "shift" else "off",
+            photoFolder = p[photoFolder],
+            photoIdle = p[photoIdle] ?: d.photoIdle,
+            photoEvery = p[photoEvery] ?: d.photoEvery,
+            photoFit = p[photoFit] ?: d.photoFit,
+            photoShuffle = p[photoShuffle] ?: d.photoShuffle,
+            photoClock = p[photoClock] ?: d.photoClock,
+            photoInfo = p[photoInfo] ?: d.photoInfo,
+            photoDream = p[photoDream] ?: d.photoDream,
             // Installs from before onboarding existed count as set up (they have a weather place).
             onboarded = p[onboarded] ?: (p[Keys.weatherCity] != null),
         ).also { if (context !is com.desk.dashboard.remote.RemoteContext) cached = it }
@@ -111,5 +137,13 @@ object DisplaySettings {
     suspend fun setNightEvent(c: Context, v: Boolean) = put(c, nightEvent, v)
     suspend fun setNightSeconds(c: Context, v: Boolean) = put(c, nightSeconds, v)
     suspend fun setBurnIn(c: Context, v: String) = put(c, burnIn, v)
+    suspend fun setPhotoFolder(c: Context, v: String) = put(c, photoFolder, v)
+    suspend fun setPhotoIdle(c: Context, v: Int) = put(c, photoIdle, v)
+    suspend fun setPhotoEvery(c: Context, v: Int) = put(c, photoEvery, v)
+    suspend fun setPhotoFit(c: Context, v: String) = put(c, photoFit, v)
+    suspend fun setPhotoShuffle(c: Context, v: Boolean) = put(c, photoShuffle, v)
+    suspend fun setPhotoClock(c: Context, v: Boolean) = put(c, photoClock, v)
+    suspend fun setPhotoInfo(c: Context, v: Boolean) = put(c, photoInfo, v)
+    suspend fun setPhotoDream(c: Context, v: Boolean) = put(c, photoDream, v)
     suspend fun setOnboarded(c: Context) = put(c, onboarded, true)
 }

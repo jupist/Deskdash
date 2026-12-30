@@ -65,6 +65,7 @@ private val pages = listOf(
     Page("countdowns", "Important dates", DashIcons.flag, "Exams, deadlines, trips and more"),
     Page("weather", "Weather", DashIcons.cloud, "Place and units"),
     Page("alarm", "Alarm", DashIcons.bell, "Time, repeat, sound, snooze"),
+    Page("photos", "Photos", DashIcons.image, "Photo mode and slideshow"),
     Page("night", "Night mode", DashIcons.moon, "Schedule and dim clock"),
     Page("display", "Display & power", DashIcons.phone, "Screen on, home app"),
     Page("permissions", "Permissions", DashIcons.shield, "What Deskdash can access"),
@@ -117,7 +118,7 @@ fun SettingsScreen(initial: String?, onDone: () -> Unit) {
                     ) {
                         pages.forEach { p -> NavItem(p, selected = wide && p == page) { current = p.id } }
                         if (remote) Txt(
-                            "Calendars, display, permissions and backup are set on the tablet itself.",
+                            "Calendars, photos, display, permissions and backup are set on the tablet itself.",
                             Type.meta, Dash.muted, Modifier.padding(horizontal = 14.dp, vertical = 12.dp), maxLines = 3,
                         )
                     }
@@ -177,6 +178,7 @@ private fun PageContent(id: String, showOverlay: ((@Composable () -> Unit)?) -> 
             NightSection(showOverlay)
             NightExtras(showOverlay)
         }
+        "photos" -> PhotosPage()
         "display" -> DisplaySection()
         "permissions" -> PermissionsSection()
         "remote" -> RemotePage(showOverlay)

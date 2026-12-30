@@ -82,6 +82,8 @@ class DeskDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
             androidx.activity.compose.LocalActivityResultRegistryOwner provides inertResults,
         ) {
             Box(Modifier.fillMaxSize().background(Dash.frame)) {
+                val photos = c.photoDream && c.photoFolder != null && !night
+                if (photos) return@Box com.desk.dashboard.ui.PhotoScreen(c, onTap = {})
                 val shift by rememberPixelShift(c.pixelShift, radius = if (night) 14.dp else 3.dp, periodMs = if (night) 60_000 else 120_000)
                 Box(Modifier.pixelGrid(c.pixelGrid).offset(shift.x, shift.y)) {
                     // No top bar: its buttons can't be used in a screensaver.

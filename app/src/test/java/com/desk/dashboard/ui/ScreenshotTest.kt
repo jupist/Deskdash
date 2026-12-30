@@ -89,6 +89,13 @@ class ScreenshotTest {
     @Test fun settings() = screen("settings", "17:05") { SettingsScreen(null, onDone = {}) }
     @Test fun night() = screen("night", "23:40") { NightScreen(DisplayConfig(), onTap = {}) }
 
+    // Photo mode
+    @Test fun photos() = photo("photos", Appearance())
+    @Test fun photosDots() = photo("photos-dots", dots)
+    @Test fun photosCells() = photo("photos-cells", cells)
+    private fun photo(name: String, look: Appearance) =
+        screen(name, "17:05", look = look) { PhotoView(DisplayConfig(photoFolder = "x"), cover().asImageBitmap(), false, onTap = {}) }
+
     // Cells
     private val cells = Appearance(style = Style.CELLS)
     @Test fun cells() = dashboard("cells", "17:05", look = cells)

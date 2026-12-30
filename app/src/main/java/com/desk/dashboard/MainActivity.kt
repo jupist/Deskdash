@@ -54,6 +54,7 @@ import com.desk.dashboard.ui.BatteryPrompt
 import com.desk.dashboard.ui.Dash
 import com.desk.dashboard.ui.DashboardScreen
 import com.desk.dashboard.ui.NightScreen
+import com.desk.dashboard.ui.PhotoScreen
 import com.desk.dashboard.ui.OnboardingScreen
 import com.desk.dashboard.ui.SettingsScreen
 import com.desk.dashboard.ui.setWindowBrightness
@@ -145,12 +146,41 @@ class MainActivity : ComponentActivity() {
             if (peeking && !editing) { delay(30_000); peeking = false }
         }
 
+        // Photo mode: opened from settings, or by itself after a while without a touch.
+        var photos by remember { mutableStateOf(false) }
+        val lastTouch = remember { java.util.concurrent.atomic.AtomicLong(android.os.SystemClock.elapsedRealtime()) }
+        val idle = cfg?.takeIf { it.photoFolder != null }?.photoIdle ?: 0
+        val resting = screen == Screen.Dashboard && !editing && overlay == null && !night && !photos && cfg?.onboarded == true
+        LaunchedEffect(resting, idle, cfg?.photoFolder) {
+            if (!resting || idle == 0) return@LaunchedEffect
+            lastTouch.set(android.os.SystemClock.elapsedRealtime())
+            // Asleep in the background too: coming back to the app starts the wait again.
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                lastTouch.set(android.os.SystemClock.elapsedRealtime())
+                while (true) {
+                    val left = idle * 60_000L - (android.os.SystemClock.elapsedRealtime() - lastTouch.get())
+                    if (left > 0) { delay(left); continue }
+                    // Not over a running timer, nor for a folder that's empty or gone.
+                    val busy = com.desk.dashboard.alarm.Timers.states.value.values.any { it.running }
+                    val folder = cfg?.photoFolder?.let(android.net.Uri::parse)
+                    val some = !busy && folder != null && kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.desk.dashboard.system.Photos.list(activity, folder).isNotEmpty()
+                    }
+                    if (some) { photos = true; break }
+                    delay(60_000)
+                }
+            }
+        }
+        LaunchedEffect(night) { if (night) photos = false }
+        BackHandler(enabled = photos) { photos = false }
+
         val actions = remember {
             DashActions(
                 openSettings = { section -> overlay = null; editing = false; screen = Screen.Settings(section) },
                 lock = { Lock.lockOrAsk(activity) },
                 openApps = { screen = Screen.Apps },
                 editLayout = { overlay = null; screen = Screen.Dashboard; editing = true },
+                showPhotos = { overlay = null; screen = Screen.Dashboard; photos = true },
             )
         }
 
@@ -164,6 +194,7 @@ class MainActivity : ComponentActivity() {
                         while (true) {
                             awaitPointerEvent(PointerEventPass.Initial)
                             if (peeking) touches++
+                            lastTouch.set(android.os.SystemClock.elapsedRealtime())
                         }
                     }
                 }
@@ -199,6 +230,10 @@ class MainActivity : ComponentActivity() {
                                 }
                         }
                     }
+                }
+                // Over the dashboard, which stays as it was underneath.
+                androidx.compose.animation.AnimatedVisibility(photos && c?.photoFolder != null, enter = fadeIn(tween(900)), exit = fadeOut(tween(250))) {
+                    if (c != null) PhotoScreen(c, onTap = { photos = false })
                 }
                 overlay?.invoke()
             }

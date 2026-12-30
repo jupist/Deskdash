@@ -62,7 +62,7 @@ object Backup {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
 
     /** Caches and per-device state that shouldn't move between devices. */
-    internal val skip = setOf("weather_cache", "weather_cached_at", "weather_cache_for", "battery_prompted", "font_stamp")
+    internal val skip = setOf("weather_cache", "weather_cached_at", "weather_cache_for", "battery_prompted", "font_stamp", "photo_folder")
 
     internal suspend fun dump(store: DataStore<Preferences>): JsonObject = encode(store.data.first().asMap())
 

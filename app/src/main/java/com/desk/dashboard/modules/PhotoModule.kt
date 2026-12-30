@@ -1,11 +1,7 @@
 package com.desk.dashboard.modules
 
-import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
-import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
@@ -18,16 +14,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -35,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.desk.dashboard.board.Module
 import com.desk.dashboard.board.Size
 import com.desk.dashboard.board.TileScope
+import com.desk.dashboard.system.rememberSlideshow
 import com.desk.dashboard.ui.Dash
 import com.desk.dashboard.ui.DashIcons
 import com.desk.dashboard.ui.Icon
@@ -46,9 +35,6 @@ import com.desk.dashboard.ui.Txt
 import com.desk.dashboard.ui.Type
 import com.desk.dashboard.ui.pressable
 import com.desk.dashboard.ui.tc
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
 object PhotoModule : Module(
     "photos", "Photo frame", "A slideshow from a folder on the device.",
@@ -67,61 +53,19 @@ object PhotoModule : Module(
             }
             return
         }
-        val shuffle = t.bool("shuffle", true)
-        val photos by produceList(context, folder, shuffle)
-        var index by remember { mutableIntStateOf(0) }
-        val seconds = t.int("every", 60)
-        LaunchedEffect(photos, seconds) {
-            while (photos.size > 1) {
-                delay(seconds * 1000L)
-                index = (index + 1) % photos.size
-            }
-        }
-        BoxWithConstraints(Modifier.fillMaxSize().pressable({ if (photos.isNotEmpty()) index = (index + 1) % photos.size }, 0.99f)) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
             val px = with(LocalDensity.current) { maxOf(maxWidth, maxHeight).roundToPx() }
-            val uri = photos.getOrNull(index)
-            var image by remember { mutableStateOf<ImageBitmap?>(null) }
-            LaunchedEffect(uri, px) { image = uri?.let { decode(context, it, px) } }
-            if (photos.isEmpty()) {
+            val show = rememberSlideshow(folder, t.bool("shuffle", true), t.int("every", 60), px)
+            if (show.empty == true) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Txt("No photos in that folder", Type.meta, tc.muted) }
             }
-            Crossfade(image, animationSpec = tween(900), label = "photo") { img ->
+            Crossfade(show.image, Modifier.fillMaxSize().pressable(show.next, 0.99f), animationSpec = tween(900), label = "photo") { img ->
                 if (img != null) Image(
                     img, null, Modifier.fillMaxSize(),
                     contentScale = if (t.str("fit", "crop") == "crop") ContentScale.Crop else ContentScale.Fit,
                 )
             }
         }
-    }
-
-    @Composable
-    private fun produceList(context: Context, folder: Uri, shuffle: Boolean) = androidx.compose.runtime.produceState(emptyList<Uri>(), folder, shuffle) {
-        value = withContext(Dispatchers.IO) { listImages(context, folder) }.let { if (shuffle) it.shuffled() else it }
-    }
-
-    private fun listImages(context: Context, tree: Uri): List<Uri> = runCatching {
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        val out = mutableListOf<Uri>()
-        context.contentResolver.query(
-            children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_MIME_TYPE), null, null, null,
-        )?.use { c ->
-            while (c.moveToNext()) {
-                if (c.getString(1)?.startsWith("image/") == true) out += DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
-            }
-        }
-        out.take(500)
-    }.getOrDefault(emptyList())
-
-    /** Decodes a photo no larger than needed for [maxPx] (keeps memory low on big photos). */
-    private suspend fun decode(context: Context, uri: Uri, maxPx: Int): ImageBitmap? = withContext(Dispatchers.IO) {
-        runCatching {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxPx) sample *= 2
-            val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.RGB_565 }
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap()
-        }.getOrNull()
     }
 
     @Composable

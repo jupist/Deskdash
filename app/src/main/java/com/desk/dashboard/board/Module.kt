@@ -42,6 +42,7 @@ class DashActions(
     val lock: () -> Unit,
     val openApps: () -> Unit,
     val editLayout: () -> Unit,
+    val showPhotos: () -> Unit = {},
 )
 
 val LocalDashActions = compositionLocalOf<DashActions?> { null }
