@@ -42,7 +42,6 @@ import com.desk.dashboard.data.DisplaySettings
 import com.desk.dashboard.data.WeatherRepo
 import com.desk.dashboard.media.Ambient
 import com.desk.dashboard.system.Device
-import com.desk.dashboard.system.Lock
 import com.desk.dashboard.system.rememberBattery
 import com.desk.dashboard.system.rememberMinute
 import com.desk.dashboard.system.rememberPixelShift
@@ -177,7 +176,6 @@ class MainActivity : ComponentActivity() {
         val actions = remember {
             DashActions(
                 openSettings = { section -> overlay = null; editing = false; screen = Screen.Settings(section) },
-                lock = { Lock.lockOrAsk(activity) },
                 openApps = { screen = Screen.Apps },
                 editLayout = { overlay = null; screen = Screen.Dashboard; editing = true },
                 showPhotos = { overlay = null; screen = Screen.Dashboard; photos = true },

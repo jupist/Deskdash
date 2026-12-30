@@ -253,7 +253,6 @@ private fun DashboardPage(showOverlay: ((@Composable () -> Unit)?) -> Unit) {
         if (c.topBar) {
             SwitchRow("Battery", checked = c.barBattery) { scope.launch { DisplaySettings.setBarBattery(context, !c.barBattery) } }
             SwitchRow("Volume and brightness sliders", "Shown on wide screens", c.barSliders) { scope.launch { DisplaySettings.setBarSliders(context, !c.barSliders) } }
-            SwitchRow("Lock button", checked = c.barLock) { scope.launch { DisplaySettings.setBarLock(context, !c.barLock) } }
         }
         if (!c.topBar) Txt("Without the bar, open settings and edit mode by long-pressing a tile.", Type.meta, Dash.muted, maxLines = 2)
     }

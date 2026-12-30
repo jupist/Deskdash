@@ -203,7 +203,6 @@ fun RemoteShell(target: RemoteMode.Target, primary: Boolean) {
     val actions = remember {
         DashActions(
             openSettings = { section -> sheet = null; editing = false; screen = RemoteScreen.Settings(section) },
-            lock = {},
             openApps = {},
             editLayout = { sheet = null; screen = RemoteScreen.Home; editing = true },
         )

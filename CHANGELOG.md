@@ -14,6 +14,7 @@
 - Rain is loaded when you first play it, which makes starting up lighter, and let go a minute after you stop it.
 - Now playing keeps all three buttons, at their proper shape, on narrow and low tiles.
 - Every tile fits when it's one row high on a phone, and so does the first page of setup.
+- **Removed the Lock button.** It needed device admin access; Deskdash no longer asks for that, and updating turns it off if you had allowed it.
 - Photos taken upright no longer show sideways in the Photo frame tile.
 - Targets Android 16. The Orientation setting keeps working on tablets.
 - **Mono** colour theme and **Soft** fonts, in any style.

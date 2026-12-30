@@ -164,7 +164,7 @@ fun Modifier.pressable(onClick: () -> Unit, scaleTo: Float = 0.96f, enabled: Boo
         .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
 }
 
-/** Outlined, uppercase top-bar button (Settings, Lock, Done). */
+/** Outlined, uppercase top-bar button (Settings, Done). */
 @Composable
 fun OutlineButton(text: String, icon: ImageVector? = null, onClick: () -> Unit) {
     Row(

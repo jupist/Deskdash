@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.desk.dashboard.board.LocalDashActions
 import com.desk.dashboard.board.Module
 import com.desk.dashboard.board.Size
 import com.desk.dashboard.board.TileScope
@@ -64,7 +63,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import com.desk.dashboard.system.Lock
 import com.desk.dashboard.ui.BrightnessSlider
 import com.desk.dashboard.ui.CircleButton
 import com.desk.dashboard.ui.Dash
@@ -455,43 +453,26 @@ object AmbientModule : Module(
 }
 
 object ControlsModule : Module(
-    "controls", "Controls", "Volume and brightness sliders, and a lock button.",
+    "controls", "Controls", "Volume and brightness sliders.",
     DashIcons.sliders, Size(4, 1), Size(2, 1),
 ) {
     @Composable
     override fun Content(t: TileScope) {
-        val context = LocalContext.current
-        val actions = LocalDashActions.current
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = Dash.tilePadH, vertical = 8.dp)) {
-            if (Look.style == Style.DOTS && maxHeight > 170.dp) {
-                return@BoxWithConstraints DotControls(if (t.bool("lock", true) && maxWidth > 220.dp) ({ actions?.lock?.invoke() ?: Lock.lockOrAsk(context) }) else null)
-            }
-            val boxW = maxWidth; val boxH = maxHeight
+            if (Look.style == Style.DOTS && maxHeight > 170.dp) return@BoxWithConstraints DotControls()
+            val boxW = maxWidth
             val stacked = maxHeight > 90.dp
             if (stacked) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
                     VolumeSlider(Modifier.fillMaxWidth(), fill = true)
                     BrightnessSlider(Modifier.fillMaxWidth(), fill = true)
-                    if (t.bool("lock", true) && boxH > 140.dp) {
-                        Box { MiniButton("Lock screen", tc.ink, tc.line) { actions?.lock?.invoke() ?: Lock.lockOrAsk(context) } }
-                    }
                 }
             } else {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     VolumeSlider(Modifier.weight(1f), fill = true)
                     if (boxW > 360.dp) BrightnessSlider(Modifier.weight(1f), fill = true)
-                    if (t.bool("lock", true)) {
-                        CircleButton(DashIcons.lock, tc.fill, tc.ink, 36.dp, 14.dp, outline = tc.line) {
-                            actions?.lock?.invoke() ?: Lock.lockOrAsk(context)
-                        }
-                    }
                 }
             }
         }
-    }
-
-    @Composable
-    override fun Settings(t: TileScope) {
-        SwitchRow("Lock button", "Needs device admin (asked on first use)", t.bool("lock", true)) { t.set("lock", !t.bool("lock", true)) }
     }
 }

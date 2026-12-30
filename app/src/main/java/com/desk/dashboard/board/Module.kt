@@ -39,7 +39,6 @@ import kotlinx.serialization.json.longOrNull
 /** What the dashboard lets a tile do outside itself. */
 class DashActions(
     val openSettings: (section: String?) -> Unit,
-    val lock: () -> Unit,
     val openApps: () -> Unit,
     val editLayout: () -> Unit,
     val showPhotos: () -> Unit = {},

@@ -35,7 +35,6 @@ import com.desk.dashboard.data.DisplayConfig
 import com.desk.dashboard.data.DisplaySettings
 import com.desk.dashboard.media.MediaRepo
 import com.desk.dashboard.system.Device
-import com.desk.dashboard.system.Lock
 import com.desk.dashboard.system.rememberCalendarPermission
 import com.desk.dashboard.system.rememberRuntimePermission
 import kotlinx.coroutines.launch
@@ -198,9 +197,6 @@ fun PermissionsSection() {
         PermRow("Full-screen alerts", "Alarm over the lock screen", s.fullScreen) {
             Device.open(context, Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg(context)))
         }
-        PermRow("Device admin", "Lock button (turn off before uninstalling)", s.admin) {
-            Device.open(context, Lock.askIntent(context))
-        }
         PermRow("Usage access", "Recent apps tile", s.usage) {
             Device.open(context, com.desk.dashboard.modules.UsageAccess.intent(context))
         }
@@ -227,7 +223,7 @@ private fun pkg(context: Context) = Uri.parse("package:${context.packageName}")
 
 /** Permissions granted on system pages rather than by a runtime dialog. */
 private class SpecialAccess(
-    val listener: Boolean, val writeSettings: Boolean, val fullScreen: Boolean, val admin: Boolean, val battery: Boolean,
+    val listener: Boolean, val writeSettings: Boolean, val fullScreen: Boolean, val battery: Boolean,
     val usage: Boolean,
 ) {
     companion object {
@@ -235,7 +231,6 @@ private class SpecialAccess(
             listener = MediaRepo.get(c).hasAccess(),
             writeSettings = Settings.System.canWrite(c),
             fullScreen = com.desk.dashboard.system.canFullScreen(c),
-            admin = Lock.isEnabled(c),
             battery = Device.isIgnoringBatteryOptimizations(c),
             usage = com.desk.dashboard.modules.UsageAccess.granted(c),
         )

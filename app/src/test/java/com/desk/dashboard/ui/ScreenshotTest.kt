@@ -295,7 +295,7 @@ class ScreenshotTest {
         DashDb::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
         state(WeatherRepo.get(app)).value = WeatherState(loaded = true)
         if (sample) sampleData(code)
-        val actions = DashActions({}, {}, {}, {})
+        val actions = DashActions({}, {}, {})
         rule.setContent {
             CompositionLocalProvider(LocalDashActions provides actions) {
                 Box(Modifier.fillMaxSize().background(Dash.frame)) { content() }

@@ -340,7 +340,7 @@ private fun rememberPosition(np: NowPlaying): Long {
 
 /** Volume and brightness as upright bars rising through a line of dots. */
 @Composable
-internal fun DotControls(onLock: (() -> Unit)?) {
+internal fun DotControls() {
     val volume = rememberVolume()
     val brightness = rememberBrightness()
     Row(Modifier.fillMaxSize().padding(vertical = Dash.tilePadV), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -350,9 +350,6 @@ internal fun DotControls(onLock: (() -> Unit)?) {
                 Spacer(Modifier.height(14.dp))
                 Icon(icon, tc.muted, 22.dp)
             }
-        }
-        if (onLock != null) Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
-            Box(Modifier.pressable(onLock, 0.9f)) { Icon(DashIcons.lock, tc.muted, 22.dp) }
         }
     }
 }

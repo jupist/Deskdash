@@ -309,10 +309,6 @@ private fun TopBar(display: DisplayConfig, actions: DashActions) {
             HSpace(10.dp)
             if (roomy) OutlineButton("Settings", DashIcons.gear) { actions.openSettings(null) }
             else IconButton(DashIcons.gear) { actions.openSettings(null) }
-            if (display.barLock) {
-                HSpace(10.dp)
-                if (roomy) OutlineButton("Lock", DashIcons.lock, actions.lock) else IconButton(DashIcons.lock, onClick = actions.lock)
-            }
         }
     }
 }

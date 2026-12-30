@@ -24,7 +24,6 @@ data class DisplayConfig(
     val topBar: Boolean = true,
     val barBattery: Boolean = true,
     val barSliders: Boolean = true,
-    val barLock: Boolean = true,
     /** "landscape" (the default), "portrait" or "auto" (follows the device's rotation). */
     val orientation: String = "landscape",
     /** Night screen extras. */
@@ -65,7 +64,6 @@ object DisplaySettings {
     private val topBar = booleanPreferencesKey("top_bar")
     private val barBattery = booleanPreferencesKey("bar_battery")
     private val barSliders = booleanPreferencesKey("bar_sliders")
-    private val barLock = booleanPreferencesKey("bar_lock")
     private val orientation = stringPreferencesKey("orientation")
     private val nightAlarm = booleanPreferencesKey("night_alarm")
     private val nightEvent = booleanPreferencesKey("night_event")
@@ -97,7 +95,6 @@ object DisplaySettings {
             topBar = p[topBar] ?: true,
             barBattery = p[barBattery] ?: true,
             barSliders = p[barSliders] ?: true,
-            barLock = p[barLock] ?: true,
             orientation = p[orientation] ?: "landscape",
             nightAlarm = p[nightAlarm] ?: true,
             nightEvent = p[nightEvent] ?: true,
@@ -131,7 +128,6 @@ object DisplaySettings {
     suspend fun setTopBar(c: Context, v: Boolean) = put(c, topBar, v)
     suspend fun setBarBattery(c: Context, v: Boolean) = put(c, barBattery, v)
     suspend fun setBarSliders(c: Context, v: Boolean) = put(c, barSliders, v)
-    suspend fun setBarLock(c: Context, v: Boolean) = put(c, barLock, v)
     suspend fun setOrientation(c: Context, v: String) = put(c, orientation, v)
     suspend fun setNightAlarm(c: Context, v: Boolean) = put(c, nightAlarm, v)
     suspend fun setNightEvent(c: Context, v: Boolean) = put(c, nightEvent, v)
