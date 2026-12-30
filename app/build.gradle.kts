@@ -16,12 +16,12 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "com.desk.dashboard"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.desk.dashboard"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 3
         versionName = "1.1.0"
     }
@@ -80,7 +80,7 @@ ksp {
 }
 
 dependencies {
-    // Versions pinned to ones that build against compileSdk 35.
+    // Versions pinned to ones that build against compileSdk 36.
     val composeBom = platform("androidx.compose:compose-bom:2025.04.01")
     implementation(composeBom)
     implementation("androidx.compose.foundation:foundation")

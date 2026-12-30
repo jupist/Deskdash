@@ -137,6 +137,13 @@ object BoardStore {
         return p.id
     }
 
+    /** Adds a ready-made preset and switches to it. */
+    fun add(r: ReadyMade) {
+        val b = _boards.value ?: return
+        val p = r.toPreset(::newId)
+        save(Boards(b.presets + p, p.id))
+    }
+
     fun rename(id: String, name: String) {
         val b = _boards.value ?: return
         save(b.copy(presets = b.presets.map { if (it.id == id) it.copy(name = name) else it }))

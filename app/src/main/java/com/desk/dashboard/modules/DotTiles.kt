@@ -256,41 +256,59 @@ internal fun DotPlayer(np: NowPlaying, repo: MediaRepo, app: String, showArt: Bo
         val side = minOf(maxHeight - Dash.tilePadV * 2, maxWidth * 0.38f)
         val times = maxWidth - (if (art != null) side else 0.dp) > 300.dp
         val lines = if (maxHeight > 210.dp) 2 else 1
+        val cover: @Composable (Modifier) -> Unit = { m ->
+            val grey = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
+            if (art != null) Image(
+                art, null, m.clip(RoundedCornerShape(14.dp)).pressable({ openApp(context, np.pkg) }, 0.98f),
+                contentScale = ContentScale.Crop, colorFilter = grey,
+            )
+        }
+        // Tall enough: the cover across the top, everything else under it.
+        if (art != null && maxHeight > 330.dp && maxHeight > maxWidth * 0.6f) {
+            Column(Modifier.fillMaxSize().padding(Dash.tilePadV)) {
+                cover(Modifier.fillMaxWidth().weight(1f))
+                Spacer(Modifier.height(16.dp))
+                DotTrack(np, repo, app, position, times = true, lines = 1, Modifier.fillMaxWidth())
+            }
+            return@BoxWithConstraints
+        }
         Row(Modifier.fillMaxSize().padding(Dash.tilePadV), verticalAlignment = Alignment.CenterVertically) {
             if (art != null) {
-                val grey = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
-                Image(
-                    art, null, Modifier.size(side).clip(RoundedCornerShape(14.dp)).pressable({ openApp(context, np.pkg) }, 0.98f),
-                    contentScale = ContentScale.Crop, colorFilter = grey,
-                )
+                cover(Modifier.size(side))
                 Spacer(Modifier.width(18.dp))
             }
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(DashIcons.music, tc.muted, 16.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Txt(app, Type.meta, tc.muted)
+            DotTrack(np, repo, app, position, times, lines, Modifier.weight(1f).fillMaxHeight())
+        }
+    }
+}
+
+@Composable
+private fun DotTrack(np: NowPlaying, repo: MediaRepo, app: String, position: Long, times: Boolean, lines: Int, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(DashIcons.music, tc.muted, 16.dp)
+            Spacer(Modifier.width(8.dp))
+            Txt(app, Type.meta, tc.muted)
+        }
+        Column {
+            Txt(np.title, Type.display20, tc.ink, maxLines = lines)
+            Txt(listOf(np.artist, np.album).filter { it.isNotBlank() }.joinToString(" — "), Type.bodySmall, tc.muted)
+            Spacer(Modifier.height(12.dp))
+            val c = tc
+            val part = if (np.durationMs > 0) (position / np.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+            Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+                val n = (size.width / 6.5.dp.toPx()).toInt().coerceAtLeast(2)
+                val pitch = size.width / n
+                for (i in 0 until n) drawCircle(if ((i + 0.5f) / n <= part) c.ink else c.line, pitch * 0.46f, Offset((i + 0.5f) * pitch, size.height / 2))
+                drawCircle(c.ink, size.height / 2, Offset((size.width * part).coerceIn(size.height / 2, size.width - size.height / 2), size.height / 2))
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (times) Txt(clockText(position), Type.meta, tc.muted, Modifier.weight(1f))
+                listOf(DashIcons.prev to repo::previous, (if (np.playing) DashIcons.pause else DashIcons.play) to repo::togglePlay, DashIcons.next to repo::next).forEach { (icon, act) ->
+                    Box(Modifier.size(48.dp, 36.dp).pressable({ act() }, 0.88f), contentAlignment = Alignment.Center) { Icon(icon, tc.ink, 22.dp) }
                 }
-                Spacer(Modifier.weight(1f))
-                Txt(np.title, Type.display20, tc.ink, maxLines = lines)
-                Txt(listOf(np.artist, np.album).filter { it.isNotBlank() }.joinToString(" — "), Type.bodySmall, tc.muted)
-                Spacer(Modifier.height(12.dp))
-                val c = tc
-                val part = if (np.durationMs > 0) (position / np.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
-                Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-                    val n = (size.width / 6.5.dp.toPx()).toInt().coerceAtLeast(2)
-                    val pitch = size.width / n
-                    for (i in 0 until n) drawCircle(if ((i + 0.5f) / n <= part) c.ink else c.line, pitch * 0.46f, Offset((i + 0.5f) * pitch, size.height / 2))
-                    drawCircle(c.ink, size.height / 2, Offset((size.width * part).coerceIn(size.height / 2, size.width - size.height / 2), size.height / 2))
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (times) Txt(clockText(position), Type.meta, tc.muted, Modifier.weight(1f))
-                    listOf(DashIcons.prev to repo::previous, (if (np.playing) DashIcons.pause else DashIcons.play) to repo::togglePlay, DashIcons.next to repo::next).forEach { (icon, act) ->
-                        Box(Modifier.size(48.dp, 36.dp).pressable({ act() }, 0.88f), contentAlignment = Alignment.Center) { Icon(icon, tc.ink, 22.dp) }
-                    }
-                    if (times) Txt(if (np.durationMs > 0) clockText(np.durationMs) else "", Type.meta.copy(textAlign = TextAlign.End), tc.muted, Modifier.weight(1f))
-                }
+                if (times) Txt(if (np.durationMs > 0) clockText(np.durationMs) else "", Type.meta.copy(textAlign = TextAlign.End), tc.muted, Modifier.weight(1f))
             }
         }
     }

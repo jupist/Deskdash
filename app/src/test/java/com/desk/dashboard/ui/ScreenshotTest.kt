@@ -89,6 +89,32 @@ class ScreenshotTest {
     @Test fun settings() = screen("settings", "17:05") { SettingsScreen(null, onDone = {}) }
     @Test fun night() = screen("night", "23:40") { NightScreen(DisplayConfig(), onTap = {}) }
 
+    // Ready-made presets
+    @Test fun studyDesk() = ready("Study desk", Appearance())
+    @Test fun work() = ready("Work", Appearance())
+    @Test fun bedside() = ready("Bedside", Appearance())
+    @Test fun kitchen() = ready("Kitchen", Appearance())
+    @Test fun music() = ready("Music", Appearance())
+    @Test fun studyDeskDots() = ready("Study desk", dots)
+    @Test fun workCells() = ready("Work", cells)
+    @Test fun bedsideDots() = ready("Bedside", dots)
+    @Test fun kitchenCells() = ready("Kitchen", cells)
+    @Test fun musicDots() = ready("Music", dots)
+    @Test @Config(qualifiers = PORTRAIT) fun studyDeskPortrait() = ready("Study desk", Appearance(), "-portrait")
+    @Test @Config(qualifiers = PORTRAIT) fun kitchenPortrait() = ready("Kitchen", Appearance(), "-portrait")
+    @Test fun picker() = screen("ready-picker", "17:05") { ReadyMadePicker(onClose = {}) }
+    private fun ready(name: String, look: Appearance, suffix: String = "") {
+        val r = com.desk.dashboard.board.ReadyMade.all.first { it.name == name }
+        fun fill(l: GridLayout) = l.copy(tiles = l.tiles.map { t ->
+            val items = when (t.type) { "checklist" -> if (name == "Kitchen") listOf("1|Olive oil", "0|Lemons", "0|Sourdough", "0|Coffee") else listOf("1|Read chapter 4", "0|Past paper 2021", "0|Email Dr Shah"); else -> null }
+            if (items != null) t.copy(config = JsonObject(t.config + ("items" to JsonArray(items.map(::JsonPrimitive)))))
+            else if (t.type == "note") t.copy(config = JsonObject(mapOf("text" to JsonPrimitive("Ask about the lease before Friday")))) else t
+        })
+        screen("ready-${name.lowercase().replace(' ', '-')}-${look.style.name.lowercase()}$suffix", "17:05", look = look, layouts = listOf(fill(r.landscape), fill(r.portrait))) {
+            DashboardScreen(DisplayConfig(), editing = false, onEditing = {})
+        }
+    }
+
     // Photo mode
     @Test fun photos() = photo("photos", Appearance())
     @Test fun photosDots() = photo("photos-dots", dots)
@@ -132,7 +158,7 @@ class ScreenshotTest {
 
     private fun screen(
         name: String, at: String, code: Int = 2, look: Appearance = Appearance(), sample: Boolean = true, layout: GridLayout? = null, hours: String = "24", battery: Int = 80,
-        content: @Composable () -> Unit,
+        layouts: List<GridLayout> = listOfNotNull(layout), content: @Composable () -> Unit,
     ) {
         setLocalTime(LocalTime.parse(at))
         Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, hours)
@@ -141,7 +167,7 @@ class ScreenshotTest {
                 .putExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_CHARGING).putExtra(BatteryManager.EXTRA_PLUGGED, 1)
         )
         Look.apply(app, look)
-        val preset = Preset("p", "Desk", layout?.let { mapOf(it.key to it) } ?: emptyMap(), layout?.key)
+        val preset = Preset("p", "Desk", layouts.associateBy { it.key }, layouts.firstOrNull()?.key)
         BoardStore.replaceAll(Boards(listOf(preset), "p"))
         // Stores are singletons that outlive a test; each one starts clean.
         CalendarHub.disconnectGoogle(app)

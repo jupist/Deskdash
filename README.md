@@ -70,7 +70,7 @@ A short setup on first launch covers theme, location, calendars and permissions;
 
 ## Build
 
-You need JDK 17 or newer and the Android SDK (platform 35).
+You need JDK 17 or newer and the Android SDK (platform 36).
 
 ```bash
 echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # or set ANDROID_HOME

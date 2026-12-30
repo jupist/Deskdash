@@ -164,7 +164,7 @@ private fun NavItem(p: Page, selected: Boolean, onClick: () -> Unit) {
 private fun PageContent(id: String, showOverlay: ((@Composable () -> Unit)?) -> Unit) {
     when (id) {
         "appearance" -> AppearancePage()
-        "dashboard" -> DashboardPage()
+        "dashboard" -> DashboardPage(showOverlay)
         "calendars" -> {
             CalendarSection()
             SubscriptionsSection()
@@ -204,7 +204,7 @@ private fun RemotePresets(session: RemoteSession) {
 }
 
 @Composable
-private fun DashboardPage() {
+private fun DashboardPage(showOverlay: ((@Composable () -> Unit)?) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val actions = LocalDashActions.current
@@ -235,6 +235,7 @@ private fun DashboardPage() {
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MiniButton("Ready-made", Dash.ink, Dash.accent) { showOverlay { ReadyMadePicker(onClose = { showOverlay(null) }) } }
             MiniButton("Duplicate current", Dash.ink) { BoardStore.create("${b.active.name} copy", copyCurrent = true) }
             MiniButton("New from default", Dash.ink) { BoardStore.create("Preset ${b.presets.size + 1}", copyCurrent = false) }
         }

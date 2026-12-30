@@ -3,10 +3,12 @@
 ## Unreleased
 
 - **Styles:** *Settings › Appearance › Style* changes how tiles are drawn. **Classic** is the look so far and stays the default. **Cells** draws figures, charts and meters in squares, with a clock that turns over like a flip board. **Dots** uses dotted figures in black and white, with red for the present moment. Each style keeps its own arrangement of tiles, and Dots puts your colours, corners and fonts back when you leave it.
+- **Ready-made presets:** Study desk, Work, Bedside, Kitchen and Music. Add one from *Settings › Dashboard* or the preset menu while editing; your own presets stay as they are.
 - **Photo mode:** *Settings › Photos* turns the screen into a photo frame with the time, weather and next event on it. Start it by hand, after a while without a touch, or as the screensaver.
 - **Analog clock:** a second face for the Clock tile.
 - **Day line:** a new tile showing the whole day as one line, with your events on it.
 - Photos taken upright no longer show sideways in the Photo frame tile.
+- Targets Android 16. The Orientation setting keeps working on tablets.
 - **Mono** colour theme and **Soft** fonts, in any style.
 
 ## 1.1.0

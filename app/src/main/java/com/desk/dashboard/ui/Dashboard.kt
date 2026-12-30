@@ -293,6 +293,9 @@ internal fun EditBar(
                 else if (menu) PresetMenu(onDismiss = { menu = false }, onRename = { id, name ->
                     menu = false
                     overlay { RenameDialog(name, onSave = { BoardStore.rename(id, it); overlay(null) }) { overlay(null) } }
+                }, onReadyMade = {
+                    menu = false
+                    overlay { ReadyMadePicker(onClose = { overlay(null) }) }
                 })
             }
         }
@@ -312,7 +315,7 @@ internal fun EditBar(
 }
 
 @Composable
-private fun PresetMenu(onDismiss: () -> Unit, onRename: (String, String) -> Unit) {
+private fun PresetMenu(onDismiss: () -> Unit, onRename: (String, String) -> Unit, onReadyMade: () -> Unit) {
     val boards by BoardStore.boards.collectAsStateWithLifecycle()
     val b = boards ?: return
     Popup(onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
@@ -328,6 +331,7 @@ private fun PresetMenu(onDismiss: () -> Unit, onRename: (String, String) -> Unit
                 }
             }
             RowDivider()
+            MenuItem("Ready-made presets") { onReadyMade() }
             MenuItem("New preset (copy of this one)") { BoardStore.create("${b.active.name} copy", copyCurrent = true); onDismiss() }
             MenuItem("New preset (default layout)") { BoardStore.create("Preset ${b.presets.size + 1}", copyCurrent = false); onDismiss() }
             MenuItem("Rename “${b.active.name}”") { onRename(b.activeId, b.active.name) }

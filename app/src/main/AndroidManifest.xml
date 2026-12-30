@@ -59,6 +59,8 @@
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:resizeableActivity="false">
+            <!-- Android 16 otherwise ignores the Orientation setting on tablets. Ends with target API 37. -->
+            <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

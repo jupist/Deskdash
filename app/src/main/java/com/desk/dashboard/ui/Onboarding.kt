@@ -135,7 +135,7 @@ private fun Ready() {
             RowDivider()
             SettingRow("Tile options", "In edit mode, tap a tile for its style and settings.", icon = DashIcons.gear)
             RowDivider()
-            SettingRow("Presets", "Save layouts and switch between them from the edit bar.", icon = DashIcons.app)
+            SettingRow("Presets", "Save layouts and switch between them, or start from a ready-made one like Study desk or Kitchen.", icon = DashIcons.app)
         }
     }
 }
