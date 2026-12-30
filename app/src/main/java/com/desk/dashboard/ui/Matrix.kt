@@ -129,7 +129,9 @@ fun MatrixText(
         val density = LocalDensity.current
         val cols = matrixColumns(sample)
         // Whole pixels, so every cell and gap is the same size.
-        val pitch = floor(minOf(constraints.maxWidth / cols.toFloat(), constraints.maxHeight / figures.rows.toFloat(), with(density) { maxPitch.dp2px(this.density) })).coerceAtLeast(2f)
+        // Where even two pixels each are too many, a fraction, so nothing is cut off.
+        val pitch = minOf(constraints.maxWidth / cols.toFloat(), constraints.maxHeight / figures.rows.toFloat(), with(density) { maxPitch.dp2px(this.density) })
+            .let { if (it >= 2f) floor(it) else it.coerceAtLeast(1f) }
         val gap = if (pitch < 5f || Look.style == Style.DOTS) 0f else (pitch * 0.16f).coerceAtLeast(1f).let { floor(it + 0.5f) } // too small for gaps: solid
         val fieldCols = if (field) floor((constraints.maxWidth + gap) / pitch).toInt() else cols
         val fieldRows = if (field) floor((constraints.maxHeight + gap) / pitch).toInt() else figures.rows

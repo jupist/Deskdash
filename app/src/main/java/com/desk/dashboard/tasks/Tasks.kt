@@ -14,7 +14,8 @@ import okhttp3.Response
 import java.util.concurrent.TimeUnit
 
 data class TaskList(val id: String, val title: String)
-data class TaskItem(val id: String, val title: String, val done: Boolean)
+/** [depth]: 0 for a task, 1 for its subtask, and so on; subtasks come right after their parent. */
+data class TaskItem(val id: String, val title: String, val done: Boolean, val depth: Int = 0)
 
 /** A to-do service a Checklist tile can show one list from. */
 interface TaskService {

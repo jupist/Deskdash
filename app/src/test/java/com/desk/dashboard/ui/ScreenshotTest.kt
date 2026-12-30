@@ -92,6 +92,48 @@ class ScreenshotTest {
     @Test fun about() = screen("about", "17:05") { SettingsScreen("about", onDone = {}) }
     @Test fun night() = screen("night", "23:40") { NightScreen(DisplayConfig(), onTap = {}) }
 
+    // What a new install sees on a phone
+    @Test @Config(qualifiers = SMALL_PHONE) fun phoneSetup() = screen("phone-setup", "17:05") { OnboardingScreen(onDone = {}) }
+    @Test @Config(qualifiers = SMALL_PHONE) fun phoneCellsEmpty() = dashboard("phone-cells-empty", "14:00", look = cells, sample = false)
+    @Test @Config(qualifiers = SMALL_PHONE) fun phoneDotsEmpty() = dashboard("phone-dots-empty", "14:00", look = dots, sample = false)
+    @Test @Config(qualifiers = SMALL_PHONE) fun phoneCells() = dashboard("phone-cells", "17:05", look = cells)
+    @Test @Config(qualifiers = SMALL_PHONE) fun phoneDots() = dashboard("phone-dots", "17:05", look = dots)
+
+    @Test fun updateAvailable() {
+        val s = state(com.desk.dashboard.system.Updates)
+        com.desk.dashboard.system.Updates.setAutomatic(app, false)
+        s.value = com.desk.dashboard.system.Updates.State(com.desk.dashboard.system.Updates.Status.AVAILABLE, "9.9.0")
+        try { screen("about-update", "17:05") { SettingsScreen("about", onDone = {}) } } finally { s.value = com.desk.dashboard.system.Updates.State() }
+    }
+
+    /** A Todoist project with subtasks, from a stand-in server. */
+    @Test fun subtasks() {
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        fun task(id: String, title: String, parent: String?, done: Boolean = false) =
+            """{"id":"$id","content":"$title","checked":$done,"parent_id":${parent?.let { "\"$it\"" }},"child_order":${id.drop(1)}}"""
+        val body = listOf(task("t1", "Plan the trip", null), task("t2", "Book train tickets", "t1", true), task("t3", "Find a place to stay near the station", "t1"), task("t4", "Ask Sam", "t3"), task("t5", "Call the bank", null))
+            .joinToString(",", """{"results":[""", """],"next_cursor":null}""").toByteArray()
+        server.createContext("/") { ex -> ex.sendResponseHeaders(200, body.size.toLong()); ex.responseBody.use { it.write(body) } }
+        server.start()
+        val base = com.desk.dashboard.tasks.Todoist.base
+        com.desk.dashboard.tasks.Todoist.base = "http://127.0.0.1:${server.address.port}"
+        com.desk.dashboard.tasks.Tasks.accounts(app).edit().putString("todoist_token", "t").apply()
+        try {
+            dashboard("subtasks", "17:05", layout = GridLayout(12, 6, listOf(
+                tile("checklist", 0, 0, 4, 4, "tasks" to JsonPrimitive("todoist:p"), "tasksName" to JsonPrimitive("Home")),
+                tile("checklist", 4, 0, 2, 4, "tasks" to JsonPrimitive("todoist:p"), "tasksName" to JsonPrimitive("Home"), "hideDone" to JsonPrimitive(true)).copy(id = "c2"),
+            )))
+        } finally { server.stop(0); com.desk.dashboard.tasks.Todoist.base = base }
+    }
+
+    // For the README, at the size of the other pictures there
+    @Test @Config(qualifiers = README) fun readmeCells() = dashboard("readme-cells", "17:05", look = cells)
+    @Test @Config(qualifiers = README) fun readmeDots() = dashboard("readme-dots", "17:05", look = dots)
+    @Test @Config(qualifiers = README) fun readmeDotsLight() = dashboard("readme-dots-light", "10:15", look = dots.copy(mode = ThemeMode.LIGHT))
+    @Test @Config(qualifiers = README) fun readmePhotos() = screen("readme-photos", "17:05", look = Appearance(fonts = "grotesk")) {
+        PhotoView(DisplayConfig(photoFolder = "x"), landscape().asImageBitmap(), false, onTap = {})
+    }
+
     // Ready-made presets
     @Test fun studyDesk() = ready("Study desk", Appearance())
     @Test fun work() = ready("Work", Appearance())
@@ -241,8 +283,13 @@ class ScreenshotTest {
     }
 
     private fun samplePlaying() {
+        // Installed, so that the tile can show its name.
+        org.robolectric.Shadows.shadowOf(app.packageManager).installPackage(android.content.pm.PackageInfo().apply {
+            packageName = "com.example.music"
+            applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = "com.example.music"; name = "Music"; nonLocalizedLabel = "Music" }
+        })
         state(MediaRepo.get(app)).value = NowPlaying(
-            "com.spotify.music", "Golden Hour Drive", "Harbour Lights", "Coastline", cover().asImageBitmap(), 214_000, false, 67_000, SystemClock.elapsedRealtime(), 1f,
+            "com.example.music", "Golden Hour Drive", "Harbour Lights", "Coastline", cover().asImageBitmap(), 214_000, false, 67_000, SystemClock.elapsedRealtime(), 1f,
         )
     }
 
@@ -266,6 +313,32 @@ class ScreenshotTest {
         }
         hill(0xFF3A2F50.toInt(), 0f, 340f, 130f, 285f, 260f, 340f, 400f, 265f, 512f, 330f)
         hill(0xFF211C35.toInt(), 0f, 410f, 180f, 360f, 360f, 410f, 512f, 370f)
+        return b
+    }
+
+    /** A stand-in photo for photo mode: ridges fading into evening haze. */
+    private fun landscape(): Bitmap {
+        val w = 1340
+        val h = 800
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = LinearGradient(0f, 0f, 0f, h * 0.7f, intArrayOf(0xFF52688F.toInt(), 0xFFB48FA0.toInt(), 0xFFF2B98C.toInt(), 0xFFFBD9A6.toInt()), null, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        p.shader = android.graphics.RadialGradient(900f, 330f, 420f, intArrayOf(0xFFFFF3D6.toInt(), 0x66FFE3B0, 0x00FFE3B0), floatArrayOf(0f, 0.12f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        val ridges = intArrayOf(0xFFD9A08F.toInt(), 0xFFB07F88.toInt(), 0xFF80657F.toInt(), 0xFF534A6B.toInt(), 0xFF2E2E4C.toInt(), 0xFF181A30.toInt())
+        ridges.forEachIndexed { i, color ->
+            val random = java.util.Random(40L + i)
+            val waves = List(7) { k -> Triple(random.nextFloat() * 6.28f, (k + 1) * (0.0016f + 0.0009f * i), (46f + 7f * i) / (k + 1)) }
+            val path = Path().apply {
+                moveTo(0f, h.toFloat())
+                for (x in 0..w step 2) lineTo(x.toFloat(), 370f + 72f * i - waves.sumOf { (ph, f, a) -> (Math.abs(Math.sin((x * f + ph).toDouble())) * a) }.toFloat() + 40f)
+                lineTo(w.toFloat(), h.toFloat()); close()
+            }
+            p.shader = LinearGradient(0f, 300f + 72f * i, 0f, 520f + 72f * i, color, ridges.getOrElse(i - 1) { 0xFFF2C39A.toInt() }.let { androidx.core.graphics.ColorUtils.blendARGB(color, it, 0.45f) }, Shader.TileMode.CLAMP)
+            c.drawPath(path, p)
+        }
         return b
     }
 
@@ -293,4 +366,6 @@ class ScreenshotTest {
 
 private const val PORTRAIT = "w800dp-h1280dp-port-hdpi"
 private const val PHONE = "w840dp-h390dp-land-xhdpi"
+private const val SMALL_PHONE = "w780dp-h360dp-land-xxhdpi"
+private const val README = "w1005dp-h600dp-land-tvdpi"
 private const val TABLET = "w1280dp-h800dp-land-hdpi"

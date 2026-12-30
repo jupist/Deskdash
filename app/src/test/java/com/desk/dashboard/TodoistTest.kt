@@ -79,6 +79,7 @@ class TodoistTest {
     @Test fun tasksInOrderWithSubtasksUnderTheirParent() = runBlocking {
         val items = Todoist.tasksWith("good", "p")
         assertEquals(listOf("Book train tickets", "Window seat", "Buy milk"), items.map { it.title })
+        assertEquals(listOf(0, 1, 0), items.map { it.depth })
         assertTrue(seen.last().startsWith("GET /tasks?project_id=p"))
     }
 

@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,7 @@ import com.desk.dashboard.BuildConfig
 import com.desk.dashboard.board.BoardStore
 import com.desk.dashboard.board.LocalDashActions
 import com.desk.dashboard.data.DisplaySettings
+import com.desk.dashboard.system.Updates
 import kotlinx.coroutines.launch
 
 private class Page(val id: String, val title: String, val icon: ImageVector, val summary: String)
@@ -91,6 +93,9 @@ fun SettingsScreen(initial: String?, onDone: () -> Unit) {
         // Controlling a tablet: only what can be set from afar (device settings stay on the device).
         val remote = LocalContext.current.isRemote
         val pages = if (remote) pages.filter { it.id in remotePages } else pages
+        val app = LocalContext.current.applicationContext
+        LaunchedEffect(remote) { if (!remote) Updates.checkDaily(app) }
+        val update by Updates.state.collectAsStateWithLifecycle()
         val page = pages.firstOrNull { it.id == current } ?: if (wide) pages[0] else null
         BackHandler {
             when {
@@ -116,7 +121,10 @@ fun SettingsScreen(initial: String?, onDone: () -> Unit) {
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        pages.forEach { p -> NavItem(p, selected = wide && p == page) { current = p.id } }
+                        pages.forEach { p ->
+                            val news = if (p.id == "about" && update.status == Updates.Status.AVAILABLE) "${update.latest} is available" else null
+                            NavItem(p, selected = wide && p == page, news) { current = p.id }
+                        }
                         if (remote) Txt(
                             "Calendars, photos, display, permissions and backup are set on the tablet itself.",
                             Type.meta, Dash.muted, Modifier.padding(horizontal = 14.dp, vertical = 12.dp), maxLines = 3,
@@ -144,7 +152,7 @@ fun SettingsScreen(initial: String?, onDone: () -> Unit) {
 }
 
 @Composable
-private fun NavItem(p: Page, selected: Boolean, onClick: () -> Unit) {
+private fun NavItem(p: Page, selected: Boolean, news: String?, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(Dash.smallShape)
             .background(if (selected) Dash.tile else androidx.compose.ui.graphics.Color.Transparent)
@@ -155,7 +163,7 @@ private fun NavItem(p: Page, selected: Boolean, onClick: () -> Unit) {
         HSpace(14.dp)
         Column(Modifier.weight(1f)) {
             Txt(p.title, Type.body, if (selected) Dash.ink else Dash.ink)
-            Txt(p.summary, Type.meta, Dash.muted)
+            Txt(news ?: p.summary, Type.meta, if (news != null) Dash.accentText else Dash.muted)
         }
     }
 }
@@ -361,8 +369,30 @@ private fun BackupPage(showOverlay: ((@Composable () -> Unit)?) -> Unit) {
 @Composable
 private fun AboutPage() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val update by Updates.state.collectAsStateWithLifecycle()
+    var automatic by remember { mutableStateOf(Updates.automatic(context)) }
     Section("Deskdash") {
         SettingRow("Version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        RowDivider()
+        val available = update.status == Updates.Status.AVAILABLE
+        SettingRow(
+            if (available) "Version ${update.latest} is available" else "Updates",
+            when (update.status) {
+                Updates.Status.AVAILABLE -> "Download the APK from GitHub and open it to update. Your setup stays."
+                Updates.Status.CURRENT -> "You have the latest version"
+                Updates.Status.CHECKING -> "Checking…"
+                Updates.Status.FAILED -> "Couldn't reach GitHub"
+                Updates.Status.UNKNOWN -> "Not checked yet"
+            },
+        ) {
+            if (available) MiniButton("Get it", Dash.ink, Dash.accent) { Updates.open(context) }
+            else MiniButton("Check now", Dash.ink) { if (update.status != Updates.Status.CHECKING) scope.launch { Updates.check(context) } }
+        }
+        SwitchRow("Check for updates", "Asks GitHub once a day, when you open Settings", automatic) {
+            automatic = !automatic
+            Updates.setAutomatic(context, automatic)
+        }
         RowDivider()
         NavRow("Source code and releases", "GitHub") {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/jupist/Deskdash")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

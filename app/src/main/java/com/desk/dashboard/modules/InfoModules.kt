@@ -100,7 +100,30 @@ object WeatherModule : Module(
         val f = state.forecast
 
         if (f == null) {
-            Tile(label(t), Modifier.pressable({ actions?.openSettings?.invoke("weather") })) {
+            val open = Modifier.pressable({ actions?.openSettings?.invoke("weather") })
+            val size = LocalTileSize.current
+            // Too small for a figure as well: the icon and a word or two.
+            if (Look.style != Style.CLASSIC && size.isSpecified && size.height < 130.dp) {
+                val narrow = size.width < 130.dp
+                val status = when {
+                    !state.loaded -> ""
+                    state.city == null -> if (narrow) "Set place" else "Tap to set a place"
+                    state.failed -> "Offline"
+                    else -> if (narrow) "…" else "Loading ${state.city}…"
+                }
+                if (narrow) Column(open.fillMaxSize().padding(6.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+                    Icon(DashIcons.cloud, tc.muted, 20.dp)
+                    Txt(status, Type.meta.copy(textAlign = TextAlign.Center), tc.muted, Modifier.padding(top = 3.dp), maxLines = 2)
+                } else Tile(label(t), open) {
+                    Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(DashIcons.cloud, tc.muted, 20.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Txt(status, Type.meta, tc.muted, Modifier.weight(1f))
+                    }
+                }
+                return
+            }
+            Tile(label(t), open) {
                 Spacer(Modifier.weight(1f))
                 Figure("--°", Type.big, tc.muted, Modifier.fillMaxWidth().weight(1f), maxSize = 64f, maxPitch = 6f)
                 if (Look.style != Style.CLASSIC) Spacer(Modifier.height(10.dp))
@@ -263,12 +286,13 @@ object SystemModule : Module(
         val stats = remember(minute) { SystemStats.read(context) }
         if (Look.style == Style.DOTS && LocalTileSize.current.let { it.isSpecified && it.height < 170.dp }) {
             // The charge in dots; larger tiles list the rest.
-            Column(Modifier.fillMaxSize().padding(horizontal = Dash.tilePadH, vertical = 14.dp)) {
+            val short = LocalTileSize.current.height < 80.dp
+            Column(Modifier.fillMaxSize().padding(horizontal = Dash.tilePadH, vertical = if (short) 9.dp else 14.dp)) {
                 Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     MatrixText("${battery?.percent ?: "--"}%", tc.ink, Modifier.weight(1f).fillMaxHeight(), maxPitch = 5f, alignment = Alignment.CenterStart)
                     if (battery?.charging == true) Txt("Charging", Type.meta, tc.muted)
                 }
-                Spacer(Modifier.height(9.dp))
+                Spacer(Modifier.height(if (short) 6.dp else 9.dp))
                 DotBlock(2, (battery?.percent ?: 0) / 100f, tc.ink, tc.line, Modifier.fillMaxWidth().height(13.dp))
             }
             return

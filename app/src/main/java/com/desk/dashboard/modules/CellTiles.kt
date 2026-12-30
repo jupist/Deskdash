@@ -83,8 +83,10 @@ internal fun ColumnScope.BoardAgenda(t: TileScope, list: List<Event>, now: Local
         val heading = 26.dp
         val headings = list.map(::dayOf).distinct().count { it != today }
         // Rows stretch so that they end at the bottom of the tile; what doesn't fit scrolls.
-        val n = ((maxHeight - heading * headings) / 34.dp).toInt().coerceIn(1, maxOf(list.size, 1))
-        val rowH = ((maxHeight - heading * headings) / n).coerceIn(30.dp, 48.dp)
+        // On a very short tile only the first rows show, so they get all of it, however little.
+        val room = if (maxHeight < 100.dp) maxHeight else maxHeight - heading * headings
+        val n = (room / 34.dp).toInt().coerceIn(1, maxOf(list.size, 1))
+        val rowH = (room / n).coerceIn(if (maxHeight < 100.dp) 20.dp else 30.dp, 48.dp)
         LazyColumn(Modifier.fillMaxSize()) {
             var last = today
             list.forEach { e ->

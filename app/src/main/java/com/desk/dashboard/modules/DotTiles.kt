@@ -96,6 +96,8 @@ internal fun DotClock(t: TileScope, time: String, ampm: String?, sample: String,
     val showDate = t.bool("date", true)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val full = maxHeight > 220.dp && maxWidth > 420.dp
+        // Beside the time there's less room, so the day and month give up some letters.
+        val beside = if (maxWidth > 760.dp) date else now.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
         DotTile {
             Row(Modifier.fillMaxWidth().let { if (full) it.height(this@BoxWithConstraints.maxHeight * 0.3f) else it.weight(1f) }) {
                 MatrixText(time, tc.ink, Modifier.widthIn(max = this@BoxWithConstraints.maxWidth * if (full) 0.56f else 0.84f).fillMaxHeight(), if (ampm != null) time else sample, maxPitch = 11f, alignment = Alignment.TopStart)
@@ -104,7 +106,7 @@ internal fun DotClock(t: TileScope, time: String, ampm: String?, sample: String,
                     Spacer(Modifier.weight(1f))
                     Column(horizontalAlignment = Alignment.End) {
                         t.strOrNull("title")?.let { Txt(it, Type.title, tc.ink) }
-                        if (showDate) Txt(date, Type.display20, tc.muted)
+                        if (showDate) Txt(beside, Type.display20, tc.muted)
                     }
                 }
             }

@@ -65,14 +65,17 @@ object GoogleTasks : TaskService {
         val all = call(token(c), "$API/lists/$listId/tasks?showCompleted=true&showHidden=true&maxResults=100")
             ?.get("items")?.jsonArray.orEmpty().map { it.jsonObject }
             .filter { it.str("title").orEmpty().isNotBlank() && it.str("deleted") != "true" }
-        return ordered(all).map { TaskItem(it.str("id")!!, it.str("title")!!, it.str("status") == "completed") }
+        return ordered(all)
     }
 
-    /** Top-level tasks in the list's order, each followed by its subtasks. */
-    internal fun ordered(all: List<JsonObject>): List<JsonObject> {
+    /** Top-level tasks in the list's order, each followed by its subtasks (Google has one level of them). */
+    internal fun ordered(all: List<JsonObject>): List<TaskItem> {
         val byPos = compareBy<JsonObject> { it.str("position") ?: "" }
-        return all.filter { it.str("parent") == null }.sortedWith(byPos).flatMap { t ->
-            listOf(t) + all.filter { it.str("parent") == t.str("id") }.sortedWith(byPos)
+        fun item(o: JsonObject, depth: Int) = TaskItem(o.str("id")!!, o.str("title")!!, o.str("status") == "completed", depth)
+        val ids = all.map { it.str("id") }.toSet()
+        // One whose parent isn't here (deleted, or without a title) counts as a task of its own.
+        return all.filter { it.str("parent") !in ids }.sortedWith(byPos).flatMap { t ->
+            listOf(item(t, 0)) + all.filter { it.str("parent") == t.str("id") }.sortedWith(byPos).map { item(it, 1) }
         }
     }
 

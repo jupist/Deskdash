@@ -30,9 +30,17 @@ There's no account and no server. The two find each other on your Wi-Fi and talk
 
 ## Make it yours
 
-Five colour themes, each in dark or light (one follows your wallpaper). Three font sets, or your own font files. Hide the top bar for a cleaner screen, and use any mix of the 18 tiles at any size.
+Six colour themes, each in dark or light (one follows your wallpaper). Four font sets, or your own font files. Hide the top bar for a cleaner screen, and use any mix of the 19 tiles at any size. Or start from a ready-made preset for a study desk, work, bedside, kitchen or music.
 
 ![Four dashboards in different themes, fonts and layouts](docs/themes.png)
+
+## Three styles and a photo frame
+
+**Classic** is the look above. **Cells** draws the clock, charts and meters in squares, like a departure board. **Dots** is black and white with dotted figures, and red for the present moment. Each style keeps its own arrangement, so you can switch in *Settings › Appearance* and back again without losing anything.
+
+**Photo mode** fills the screen with a folder of your photos, with the time, weather and next event on top. Start it by hand, after a while without a touch, or as the screensaver.
+
+![The Cells style, the Dots style in dark and light, and photo mode](docs/styles.png)
 
 ## At home on any screen
 
@@ -44,7 +52,7 @@ Layouts adapt to phones and tablets, in landscape or portrait. After the hours y
 
 | | |
 |---|---|
-| **Time** | Clock, world clocks, and the days left until the important dates you add (or pick from your calendar) |
+| **Time** | Clock (digital or analog), world clocks, your day as one line, and the days left until the important dates you add (or pick from your calendar) |
 | **Calendar** | One agenda from device calendars, iCal links, `.ics` files and Google Calendar |
 | **Weather** | Current conditions, hourly and 7-day forecast for your location or any place |
 | **Music** | Now playing with art and controls for the music app you choose |
@@ -66,7 +74,10 @@ A short setup on first launch covers theme, location, calendars and permissions;
 - **Remote control:** on the tablet, turn on *Settings › Remote control › Edit from another device* and tap **Pair**. On the phone, the same page lists the tablet; tap it and enter the code. Both need to be on the same Wi-Fi (guest networks usually keep devices apart).
 - **Samsung:** add Deskdash to *Battery › Background usage limits › Never sleeping apps* so alarms aren't delayed.
 - **Tasks:** *Settings › Tasks* connects Todoist (paste your API token from Todoist's *Settings › Integrations › Developer*) or Google Tasks; then pick a list in a Checklist tile's settings.
-- **Google Calendar and Google Tasks sign-in** need an OAuth client in your own build ([setup](docs/GOOGLE_CALENDAR.md)). Device calendars, iCal links and Todoist work without it.
+- **Updates:** Deskdash isn't in an app store, so *Settings › About* tells you when a new version is on GitHub and takes you to it. Opening Settings checks at most once a day; you can turn that off.
+
+> [!NOTE]
+> **Signing in with Google won't work in the downloaded APK.** Google hasn't verified the app, so it only lets in accounts the developer has added by hand; anyone else sees "access blocked". This affects Google Tasks and *Connect Google account* only. For Google Calendar you don't need it: calendars synced to the device show up by themselves, or paste the calendar's iCal link. Todoist works for everyone. To use Google sign-in, [build the app with your own OAuth client](docs/GOOGLE_CALENDAR.md).
 
 ## Build
 

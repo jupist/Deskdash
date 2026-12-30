@@ -95,12 +95,12 @@ object Todoist : TaskService {
         val live = results.filter { it.bool("is_deleted") != true && it.str("content").orEmpty().isNotBlank() }
         // order_key sorts siblings when present; older tasks only have child_order.
         val order = compareBy<JsonObject>({ it.str("order_key") ?: "" }, { it.int("child_order") ?: 0 })
-        fun children(parent: String?): List<JsonObject> = live.filter { it.str("parent_id") == parent }.sortedWith(order)
-            .flatMap { listOf(it) + children(it.str("id")) }
-        val tree = children(null)
+        fun children(parent: String?, depth: Int): List<Pair<JsonObject, Int>> = live.filter { it.str("parent_id") == parent }.sortedWith(order)
+            .flatMap { listOf(it to depth) + children(it.str("id"), depth + 1) }
+        val tree = children(null, 0)
         // Subtasks whose parent isn't in this project still show, at the end.
-        val rest = live.filter { t -> tree.none { it === t } }
-        return (tree + rest).map { TaskItem(it.str("id")!!, it.str("content")!!, it.bool("checked") == true) }
+        val rest = live.filter { t -> tree.none { it.first === t } }.map { it to 0 }
+        return (tree + rest).map { (it, depth) -> TaskItem(it.str("id")!!, it.str("content")!!, it.bool("checked") == true, depth) }
     }
 
     private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull

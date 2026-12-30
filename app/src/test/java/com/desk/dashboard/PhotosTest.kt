@@ -14,6 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -44,6 +45,18 @@ class PhotosTest {
     }
 
     @Test fun bigPhotosAreScaledDown() = assertEquals(100, Photos.decode(app, photo(1), 100)!!.width)
+
+    @Test fun newPhotosAreMixedInAheadAndDeletedOnesDropped() {
+        val old = (1..1000).toList().shuffled(Random(1))
+        val now = old.filter { it != old[3] && it != old[500] } + (2000..2010)
+        val merged = Photos.merge(old, now, shuffle = true, at = 9, Random(2))
+        assertEquals(now.toSet(), merged.toSet())
+        assertEquals(now.size, merged.size)
+        assertEquals(old.take(10) - old[3], merged.take(9)) // what's been shown stays where it was
+        assertEquals(old[9], merged[8])
+        assertEquals(old, Photos.merge(old, old.sorted(), shuffle = true, at = 9)) // nothing changed
+        assertEquals(old.sorted(), Photos.merge(old, old.sorted(), shuffle = false, at = 9))
+    }
 
     @Test fun unreadableFilesAreSkipped() {
         val f = File(app.cacheDir, "x.jpg").apply { writeText("not a photo") }

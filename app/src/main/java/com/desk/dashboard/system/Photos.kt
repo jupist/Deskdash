@@ -14,7 +14,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
@@ -23,6 +22,9 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
+
+private const val REREAD_MS = 10 * 60_000L
 
 /** The photo showing now. [empty] is null until the folder has been read. */
 class Slideshow(val image: ImageBitmap?, val empty: Boolean?, val next: () -> Unit)
@@ -31,10 +33,23 @@ class Slideshow(val image: ImageBitmap?, val empty: Boolean?, val next: () -> Un
 @Composable
 fun rememberSlideshow(folder: Uri, shuffle: Boolean, seconds: Int, maxPx: Int, fullColour: Boolean = false): Slideshow {
     val context = LocalContext.current
-    val photos by produceState<List<Uri>?>(null, folder, shuffle) {
-        value = withContext(Dispatchers.IO) { Photos.list(context, folder) }.let { if (shuffle) it.shuffled() else it }
-    }
+    var photos by remember(folder) { mutableStateOf<List<Uri>?>(null) }
     var index by remember(folder) { mutableIntStateOf(0) }
+    LaunchedEffect(folder, shuffle) {
+        photos = withContext(Dispatchers.IO) { Photos.list(context, folder) }.let { if (shuffle) it.shuffled() else it }
+        index = 0
+        // A frame can run for weeks: photos added or deleted meanwhile are picked up, without losing the place.
+        while (true) {
+            delay(REREAD_MS)
+            val found = withContext(Dispatchers.IO) { Photos.list(context, folder) }
+            val old = photos.orEmpty()
+            val merged = Photos.merge(old, found, shuffle, index)
+            if (merged == old) continue
+            val at = merged.indexOf(old.getOrNull(index))
+            index = if (at >= 0) at else index.coerceIn(0, maxOf(0, merged.lastIndex))
+            photos = merged
+        }
+    }
     val count = photos?.size ?: 0
     // Keyed on the index too, so a photo skipped to by hand gets its full time.
     LaunchedEffect(photos, seconds, index) {
@@ -42,10 +57,12 @@ fun rememberSlideshow(folder: Uri, shuffle: Boolean, seconds: Int, maxPx: Int, f
     }
     var image by remember(folder) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(photos, index, maxPx) {
+        if (photos?.isEmpty() == true) image = null
         val uri = photos?.getOrNull(index) ?: return@LaunchedEffect
         val decoded = withContext(Dispatchers.IO) { Photos.decode(context, uri, maxPx, fullColour) }
         // One that can't be read is skipped rather than leaving a gap.
-        if (decoded != null) image = decoded.asImageBitmap() else if (count > 1) index = (index + 1) % count
+        if (decoded != null) image = decoded.asImageBitmap()
+        else if (count > 1) { delay(500); index = (index + 1) % count } // not in a tight loop, should none be readable
     }
     return Slideshow(image, photos?.isEmpty()) { if (count > 0) index = (index + 1) % count }
 }
@@ -70,8 +87,27 @@ object Photos {
      */
     fun list(context: Context, tree: Uri): List<Uri> = runCatching {
         val (images, folders) = children(context, tree, DocumentsContract.getTreeDocumentId(tree))
-        images.ifEmpty { folders.take(50).flatMap { children(context, tree, it).first } }.take(500)
+        images.ifEmpty { folders.take(200).flatMap { children(context, tree, it).first } }
     }.getOrDefault(emptyList())
+
+    /**
+     * [old] brought up to date with what's in the folder now ([found]). Shuffled, the order so far
+     * stays and new photos are mixed in after the one showing ([at]), so they come up this time round.
+     */
+    fun <T> merge(old: List<T>, found: List<T>, shuffle: Boolean, at: Int, random: Random = Random.Default): List<T> {
+        if (!shuffle) return found
+        val now = found.toHashSet()
+        val had = old.toHashSet()
+        val fresh = found.filter { it !in had }
+        if (fresh.isEmpty() && old.all { it in now }) return old
+        val done = old.take(at + 1).filter { it in now }
+        val ahead = old.drop(at + 1).filter { it in now }
+        // Drawn at random from the two, so what was ahead keeps its order.
+        val fromFresh = (List(fresh.size) { true } + List(ahead.size) { false }).shuffled(random)
+        val f = fresh.shuffled(random).iterator()
+        val a = ahead.iterator()
+        return done + fromFresh.map { if (it) f.next() else a.next() }
+    }
 
     /** The images in a folder, and the ids of the folders in it (hidden ones aside). */
     private fun children(context: Context, tree: Uri, id: String): Pair<List<Uri>, List<String>> {

@@ -150,8 +150,8 @@ object TimerModule : Module(
                     Spacer(Modifier.height(12.dp))
                     DotBlock(3, s.remainingNow(now) / length.toFloat(), tc.ink, tc.line, Modifier.fillMaxWidth().height(24.dp))
                 }
-                val stacked = Look.style == Style.DOTS && boxW < 280.dp && boxH > 180.dp
-                if (stacked) MatrixText(shown, tc.ink, Modifier.fillMaxWidth().weight(1f).padding(top = 12.dp), sample = "00:00", maxPitch = 5f, alignment = Alignment.CenterStart)
+                val stacked = Look.style == Style.DOTS && boxW < 280.dp && (boxH > 180.dp || boxW < 200.dp && boxH > 130.dp)
+                if (stacked) MatrixText(shown, tc.ink, Modifier.fillMaxWidth().weight(1f).padding(top = if (boxH > 180.dp) 12.dp else 6.dp, bottom = if (boxH > 180.dp) 0.dp else 8.dp), sample = "00:00", maxPitch = 5f, alignment = Alignment.CenterStart)
                 Row(Modifier.fillMaxWidth().let { if (stacked) it else it.weight(1f) }, verticalAlignment = Alignment.Bottom) {
                     if (stacked) Spacer(Modifier.weight(1f)) else Figure(shown, Type.big, tc.ink, Modifier.weight(1f).fillMaxHeight(), sample = if (mode == "stopwatch") "00:00.0" else "00:00", maxSize = 96f, maxPitch = 8f)
                     Spacer(Modifier.width(10.dp))
@@ -163,7 +163,7 @@ object TimerModule : Module(
                     }
                 }
                 // Quick lengths for the countdown timer, when there's room and it's idle.
-                if (mode == "timer" && !s.running && boxH > 150.dp) {
+                if (mode == "timer" && !s.running && boxH > if (stacked) 180.dp else 150.dp) {
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(1, 5, 10, 15, 25, 45).take(((boxW - 40.dp) / 46.dp).toInt().coerceIn(2, 6)).forEach { m ->
@@ -223,7 +223,7 @@ object TimerModule : Module(
 }
 
 /** Checklist items are stored as "0|text" / "1|text" (done) strings in the tile's settings. */
-private data class Item(val done: Boolean, val text: String, val id: String? = null)
+private data class Item(val done: Boolean, val text: String, val id: String? = null, val depth: Int = 0)
 
 private fun TileScope.items() = strings("items").map { Item(it.startsWith("1|"), it.substringAfter('|')) }
 private fun TileScope.saveItems(list: List<Item>) = set("items", list.map { (if (it.done) "1|" else "0|") + it.text })
@@ -239,6 +239,15 @@ private fun TileScope.source(): Pair<TaskService, String>? {
         return s to v.substringAfter(':', "")
     }
     return strOrNull("gtasks")?.let { GoogleTasks to it }
+}
+
+/** How far in each item goes: one step per parent that's showing ([depths] in list order, subtasks after their parent). */
+internal fun indents(depths: List<Int>, showing: (Int) -> Boolean): List<Int> {
+    val above = mutableListOf<Boolean>()
+    return depths.mapIndexed { i, d ->
+        while (above.size > d) above.removeAt(above.lastIndex)
+        above.count { it }.also { above += showing(i) }
+    }
 }
 
 object ChecklistModule : Module(
@@ -272,7 +281,7 @@ object ChecklistModule : Module(
         LaunchedEffect(service, list) {
             while (true) { Tasks.refresh(context, service, list); delay(5 * 60_000L) }
         }
-        val items = state?.items.orEmpty().map { Item(it.done, it.title, it.id) }
+        val items = state?.items.orEmpty().map { Item(it.done, it.title, it.id, it.depth) }
         ListBody(
             t, items,
             status = state?.error ?: if (state?.items == null) "Loading ${service.name}…" else null,
@@ -285,6 +294,7 @@ object ChecklistModule : Module(
     private fun ListBody(t: TileScope, items: List<Item>, status: String?, onToggle: (Int) -> Unit, onAdd: (String) -> Unit, canAdd: Boolean = true) {
         val hideDone = t.bool("hideDone", false)
         val visible = items.withIndex().filter { !hideDone || !it.value.done }
+        val indent = indents(items.map { it.depth }) { !hideDone || !items[it].done }
         val left = items.count { !it.done }
         var adding by remember { mutableStateOf(false) }
         Tile(label(t), meta = if (items.isEmpty()) null else "$left left") {
@@ -295,7 +305,7 @@ object ChecklistModule : Module(
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 36.dp)
                             .clickable { onToggle(i) }
-                            .padding(vertical = 4.dp),
+                            .padding(start = 22.dp * minOf(indent[i], 3), top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(

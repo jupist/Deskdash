@@ -7,6 +7,11 @@
 - **Photo mode:** *Settings › Photos* turns the screen into a photo frame with the time, weather and next event on it. Start it by hand, after a while without a touch, or as the screensaver.
 - **Analog clock:** a second face for the Clock tile.
 - **Day line:** a new tile showing the whole day as one line, with your events on it.
+- **Update notice:** *Settings › About* says when a new version is on GitHub and links to it. It checks at most once a day, when you open Settings, and can be turned off.
+- Subtasks from Google Tasks and Todoist are indented under their task.
+- The Photo frame tile and photo mode go through every photo in a folder (it was the first 500), and pick up new ones as they're added.
+- Rain is loaded when you first play it, which makes starting up lighter, and let go a minute after you stop it.
+- The first page of setup fits on a phone.
 - Photos taken upright no longer show sideways in the Photo frame tile.
 - Targets Android 16. The Orientation setting keeps working on tablets.
 - **Mono** colour theme and **Soft** fonts, in any style.

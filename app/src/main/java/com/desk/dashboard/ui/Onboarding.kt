@@ -109,13 +109,15 @@ private fun Heading(title: String, text: String) {
 
 @Composable
 private fun Welcome() {
-    Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(84.dp).clip(Dash.shape).background(Dash.accent), contentAlignment = Alignment.Center) {
+    // A phone on its side has little height; the whole introduction should still show.
+    val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
+    Column(Modifier.fillMaxWidth().padding(top = if (short) 4.dp else 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(if (short) 56.dp else 84.dp).clip(Dash.shape).background(Dash.accent), contentAlignment = Alignment.Center) {
             DotGrid(Dash.onAccent)
         }
-        Spacer(Modifier.height(28.dp))
-        Txt("Deskdash", Type.secondary.copy(fontSize = 44.sp, lineHeight = 48.sp), Dash.ink)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (short) 12.dp else 28.dp))
+        Txt("Deskdash", if (short) Type.secondary.copy(fontSize = 32.sp, lineHeight = 36.sp) else Type.secondary.copy(fontSize = 44.sp, lineHeight = 48.sp), Dash.ink)
+        Spacer(Modifier.height(if (short) 6.dp else 12.dp))
         Txt(
             "An always-on dashboard for a tablet or phone on your desk: clock, calendar, weather, music, alarm, timers and more, " +
                 "laid out the way you like.",

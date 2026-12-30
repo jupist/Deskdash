@@ -7,6 +7,8 @@ import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.desk.dashboard.R
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +34,7 @@ object Ambient {
     private const val TAG = "Ambient"
     private const val RATE = 44_100
     private const val FADE_S = 1.0
+    private const val KEEP_RAIN_MS = 60_000L
     private const val FRAMES = 1024 // per write; stereo, so 2 × this many samples
 
     private val _mode = MutableStateFlow(AmbientMode.OFF)
@@ -75,13 +78,19 @@ object Ambient {
     /** Fades to Off; the audio thread exits once silent. */
     fun stop() = set(AmbientMode.OFF)
 
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    private val forgetRain = Runnable { synchronized(this) { if (target != AmbientMode.RAIN) rain = null } }
+
     @Synchronized
     fun set(m: AmbientMode) {
         _mode.value = m
         target = m
+        // About 20 MB, on a dashboard that runs for weeks: kept for a minute in case it's wanted again.
+        main.removeCallbacks(forgetRain)
+        if (m != AmbientMode.RAIN && rain != null) main.postDelayed(forgetRain, KEEP_RAIN_MS)
         if (m == AmbientMode.RAIN && rain == null) {
             val r = Recording().also { rain = it }
-            Thread({ if (!decodeRain(r)) rain = null }, "ambient-load").start()
+            Thread({ if (!decodeRain(r)) synchronized(this) { if (rain === r) rain = null } }, "ambient-load").start()
         }
         if (m != AmbientMode.OFF && thread == null) {
             thread = Thread(::run, "ambient").apply { priority = Thread.MAX_PRIORITY; start() }
@@ -107,11 +116,14 @@ object Ambient {
         val step = (1.0 / (RATE * FADE_S)).toFloat()
         val noise = SoftNoise()
         var rainPos = 0
+        var lastRain: Recording? = null
         var playing = AmbientMode.OFF // what's currently audible
         var gain = 0f
         try {
             while (true) {
                 val rain = rain
+                // Decoded afresh: from the top, as it may not have got as far as the old position yet.
+                if (rain !== lastRain) { lastRain = rain; rainPos = 0 }
                 // Until there's rain to play, keep playing what's playing rather than going silent.
                 val want = target.let { if (it == AmbientMode.RAIN && rain?.playable != true) playing else it }
                 for (i in 0 until FRAMES) {

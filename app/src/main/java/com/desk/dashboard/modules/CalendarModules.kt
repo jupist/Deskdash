@@ -151,7 +151,9 @@ object AgendaModule : Module(
                 return@Tile
             }
             if (list == null) return@Tile
-            Spacer(Modifier.height(8.dp))
+            val tile = com.desk.dashboard.ui.LocalTileSize.current
+            val short = Look.style != Style.CLASSIC && tile != androidx.compose.ui.unit.DpSize.Unspecified && tile.height < 80.dp
+            Spacer(Modifier.height(if (short) 3.dp else 8.dp))
             if (list.isEmpty()) {
                 Txt(if (days <= 1) "Nothing else today" else "Nothing in the next $days days", Type.body, tc.muted)
                 return@Tile
