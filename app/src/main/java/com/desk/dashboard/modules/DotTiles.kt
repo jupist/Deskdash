@@ -56,6 +56,7 @@ import com.desk.dashboard.data.skyOf
 import com.desk.dashboard.media.MediaRepo
 import com.desk.dashboard.media.NowPlaying
 import com.desk.dashboard.system.is24h
+import com.desk.dashboard.system.rememberMinute
 import com.desk.dashboard.system.rememberSecond
 import com.desk.dashboard.ui.Dash
 import com.desk.dashboard.ui.DashIcons
@@ -181,13 +182,15 @@ private fun DayDots(now: LocalDateTime, modifier: Modifier) {
 /** A round clock face: hour hand in dots, a thin minute hand, and the second hand in red. */
 @Composable
 internal fun AnalogClock(t: TileScope) {
-    val now = rememberSecond().value
+    // Read only while drawing, so each tick redraws this face and recomposes nothing.
+    val clock = rememberSecond()
     val c = tc
     val frame = Dash.frame
     val red = if (Look.style == Style.DOTS) Dash.now else c.accent
     val dotted = Look.style == Style.DOTS
-    val text = now.format(DateTimeFormatter.ofPattern("HH:mm"))
+    val text = rememberMinute().value.format(DateTimeFormatter.ofPattern("HH:mm"))
     Canvas(Modifier.fillMaxSize().semantics { contentDescription = text }) {
+        val now = clock.value
         val r = size.minDimension / 2
         if (dotted) {
             // The tile itself becomes the round face.

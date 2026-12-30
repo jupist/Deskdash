@@ -41,14 +41,14 @@ object Ambient {
     private var thread: Thread? = null
     private lateinit var app: Context
 
-    /** Decoded rain (interleaved stereo), loaded in the background so picking Rain never waits. */
+    /** Decoded rain (interleaved stereo): several MB and seconds of work on an old tablet, so only once Rain is picked. */
     @Volatile private var rainPcm: ShortArray? = null
+    private var rainLoading = false
 
-    /** Call once (MainActivity.onCreate): starts decoding the rain file in the background. */
+    /** Call once, when the app starts. */
     fun init(context: Context) {
         if (::app.isInitialized) return
         app = context.applicationContext
-        Thread({ rainPcm = loadRain() }, "ambient-load").apply { priority = Thread.MIN_PRIORITY; start() }
     }
 
     fun cycle() = set(_mode.value.next())
@@ -60,6 +60,10 @@ object Ambient {
     fun set(m: AmbientMode) {
         _mode.value = m
         target = m
+        if (m == AmbientMode.RAIN && rainPcm == null && !rainLoading) {
+            rainLoading = true
+            Thread({ rainPcm = loadRain(); synchronized(this) { rainLoading = false } }, "ambient-load").start()
+        }
         if (m != AmbientMode.OFF && thread == null) {
             thread = Thread(::run, "ambient").apply { priority = Thread.MAX_PRIORITY; start() }
         }
