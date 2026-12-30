@@ -19,7 +19,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.test.core.app.ApplicationProvider
 import com.desk.dashboard.alarm.Alarms
 import com.desk.dashboard.board.BoardStore
@@ -91,6 +95,41 @@ class ScreenshotTest {
     @Test fun photosPage() = screen("page-photos", "17:05") { SettingsScreen("photos", onDone = {}) }
     @Test fun about() = screen("about", "17:05") { SettingsScreen("about", onDone = {}) }
     @Test fun night() = screen("night", "23:40") { NightScreen(DisplayConfig(), onTap = {}) }
+
+    // Adding a tile to a full dashboard
+    private fun addWhenFull(name: String, tile: String, type: String) {
+        var editing by androidx.compose.runtime.mutableStateOf(true)
+        var sheet by androidx.compose.runtime.mutableStateOf<(@Composable () -> Unit)?>(null)
+        screen("$name-1-editing", "17:05") {
+            CompositionLocalProvider(com.desk.dashboard.board.LocalOverlay provides { sheet = it }) {
+                DashboardScreen(DisplayConfig(), editing, onEditing = { editing = it })
+                sheet?.invoke()
+            }
+        }
+        fun shot(step: String) { settle(); rule.onRoot().captureRoboImage(File(dir, "$name-$step.png")) }
+        fun types() = BoardStore.boards.value!!.active.layouts.values.single().tiles.map { it.type }
+        rule.onNodeWithText("ADD TILE").performClick(); shot("2-picker")
+        rule.onNodeWithText(tile).performClick(); shot("3-waiting")
+        rule.onNodeWithText("DONE").performClick(); settle()
+        assert(editing) // no room yet
+        // Remove the agenda.
+        rule.runOnUiThread {
+            val l = shown()
+            BoardStore.saveLayout(l.copy(tiles = l.tiles.filter { it.type != "agenda" }))
+        }
+        shot("4-room")
+        rule.onNodeWithText("DONE").performClick(); shot("5-added")
+        assert(!editing)
+        org.junit.Assert.assertEquals(type, types().last())
+        assert("agenda" !in types())
+    }
+    @Test fun addWhenFullTablet() = addWhenFull("full-tablet", "World clocks", "worldclock")
+    @Test @Config(qualifiers = SMALL_PHONE) fun addWhenFullPhone() = addWhenFull("full-phone", "Important dates", "countdown")
+
+    /** The layout on screen. */
+    private fun shown() = Class.forName("com.desk.dashboard.ui.CurrentGrid").let { c ->
+        c.getDeclaredMethod("getValue").apply { isAccessible = true }.invoke(c.getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null)) as GridLayout
+    }
 
     // What a new install sees on a phone
     @Test @Config(qualifiers = SMALL_PHONE) fun phoneSetup() = screen("phone-setup", "17:05") { OnboardingScreen(onDone = {}) }

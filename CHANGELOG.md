@@ -8,6 +8,7 @@
 - **Analog clock:** a second face for the Clock tile.
 - **Day line:** a new tile showing the whole day as one line, with your events on it.
 - **Update notice:** *Settings › About* says when a new version is on GitHub and links to it. It checks at most once a day, when you open Settings, and can be turned off.
+- **Adding a tile to a full dashboard:** pick the tile first, remove or shrink another in the editor, then tap Done to put it in. Cancel puts everything back. Works the same from a phone.
 - Subtasks from Google Tasks and Todoist are indented under their task.
 - The Photo frame tile and photo mode go through every photo in a folder (it was the first 500), and pick up new ones as they're added.
 - Rain is loaded when you first play it, which makes starting up lighter, and let go a minute after you stop it.

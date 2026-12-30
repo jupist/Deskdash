@@ -384,6 +384,7 @@ private fun RemoteDashboard(
         if (undo.size > 30) undo.removeAt(0)
         session.setLayout(new)
     }
+    val room = rememberRoomMaker(editing, b.active, undo, { b.layout }) { session.setLayout(it) }
     Column(Modifier.fillMaxSize().imePadding().padding(Dash.gap), verticalArrangement = Arrangement.spacedBy(Dash.gap)) {
         if (!editing) top() else EditBar(
             presetName = b.presets.firstOrNull { it.first == b.active }?.second ?: "Dashboard",
@@ -394,11 +395,12 @@ private fun RemoteDashboard(
                 showSheet {
                     ModulePicker(onClose = { showSheet(null) }, fits = { m -> withNewTile(b.layout, m) != null }) { m ->
                         showSheet(null)
-                        withNewTile(b.layout, m)?.let(::change)
+                        room.add(m)
                     }
                 }
             },
-            onDone = { onEditing(false); undo.clear() },
+            onDone = { if (room.finish()) { onEditing(false); undo.clear() } },
+            room = room, layout = b.layout,
             presetMenu = if ("presets" in b.features) { dismiss ->
                 Popup(onDismissRequest = dismiss, properties = PopupProperties(focusable = true)) {
                     Column(Modifier.width(220.dp).clip(Dash.smallShape).background(Dash.tile).border(1.dp, Dash.line, Dash.smallShape)) {

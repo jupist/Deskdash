@@ -29,11 +29,14 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +85,7 @@ fun DashboardScreen(
     val preset = b.active
     val undo = remember { mutableStateListOf<GridLayout>() }
     var hidden by remember { mutableStateOf<List<TileSpec>>(emptyList()) }
+    val room = rememberRoomMaker(editing, preset.id, undo, { CurrentGrid.value }) { BoardStore.saveLayout(it) }
 
     Column(
         Modifier.fillMaxSize().background(Dash.frame).padding(Dash.gap),
@@ -105,11 +109,12 @@ fun DashboardScreen(
                     onAdd = {
                         overlay {
                             ModulePicker(onClose = { overlay(null) }, fits = { m -> CurrentGrid.value?.let { withNewTile(it, m) } != null }) { m ->
-                                overlay(null); addTile(m, undo)
+                                overlay(null); room.add(m)
                             }
                         }
                     },
-                    onDone = { onEditing(false) },
+                    onDone = { if (room.finish()) onEditing(false) },
+                    room = room,
                 )
                 bar -> TopBar(display, actions)
                 else -> Spacer(Modifier.height(0.dp))
@@ -149,7 +154,7 @@ fun DashboardScreen(
 }
 
 /** The layout on screen right now (what tile edits apply to). */
-private object CurrentGrid { var value: GridLayout? = null }
+private object CurrentGrid { var value: GridLayout? by mutableStateOf(null) }
 
 /**
  * Changes one tile. Style and settings are shared by every saved size of the preset; if this
@@ -164,11 +169,69 @@ private fun updateTile(id: String, block: (TileSpec) -> TileSpec) {
     BoardStore.updateTileEverywhere(id, block)
 }
 
-private fun addTile(m: Module, undo: MutableList<GridLayout>) {
-    val layout = CurrentGrid.value ?: return
-    val placed = withNewTile(layout, m) ?: return // the picker only offers tiles that fit
-    undo += layout
-    BoardStore.saveLayout(placed)
+/**
+ * Adds tiles, also when there's no room: the picked one then waits ([waiting]) while tiles are
+ * removed or shrunk in the editor, and goes in on Done. Cancelling, or leaving the editor any
+ * other way, puts the layout back as it was.
+ */
+internal class RoomMaker(
+    private val undo: MutableList<GridLayout>, private val current: () -> GridLayout?, private val save: (GridLayout) -> Unit,
+) {
+    var waiting by mutableStateOf<Module?>(null)
+        private set
+    /** The preset being edited; a layout is never put back into another one. */
+    var preset: String? = null
+    private var before: GridLayout? = null
+    private var beforePreset: String? = null
+    private var undoSize = 0
+
+    fun hasRoom(layout: GridLayout?) = waiting?.let { m -> layout != null && withNewTile(layout, m) != null } ?: true
+
+    fun add(m: Module) {
+        val layout = current() ?: return
+        val placed = withNewTile(layout, m)
+        if (placed != null) {
+            undo += layout
+            save(placed)
+        } else {
+            before = layout
+            beforePreset = preset
+            undoSize = undo.size
+            waiting = m
+        }
+    }
+
+    /** Adds the waiting tile, if any. False when there's still no room for it. */
+    fun finish(): Boolean {
+        val m = waiting ?: return true
+        if (!hasRoom(current())) return false
+        waiting = null
+        add(m)
+        return true
+    }
+
+    fun cancel() {
+        if (waiting == null) return
+        waiting = null
+        val old = before ?: return
+        val now = current()
+        if (preset != beforePreset || now == null || now.key != old.key || now == old) return
+        while (undo.size > undoSize) undo.removeAt(undo.lastIndex)
+        save(old)
+    }
+}
+
+@Composable
+internal fun rememberRoomMaker(
+    editing: Boolean, preset: String?, undo: MutableList<GridLayout>, current: () -> GridLayout?, save: (GridLayout) -> Unit,
+): RoomMaker {
+    val now by rememberUpdatedState(current)
+    val put by rememberUpdatedState(save)
+    val room = remember { RoomMaker(undo, { now() }, { put(it) }) }
+    SideEffect { room.preset = preset }
+    LaunchedEffect(editing) { if (!editing) room.cancel() }
+    DisposableEffect(Unit) { onDispose { room.cancel() } }
+    return room
 }
 
 /**
@@ -271,11 +334,22 @@ internal fun EditBar(
     canPutBack: Boolean = true,
     /** Replaces this device's preset menu (a phone editing a tablet lists the tablet's presets). */
     presetMenu: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
+    /** While it has a tile waiting, the bar is about making room for that one. */
+    room: RoomMaker? = null,
+    layout: GridLayout? = CurrentGrid.value,
 ) {
+    val waiting = room?.waiting
+    val ready = room?.hasRoom(layout) != false
     var menu by remember { mutableStateOf(false) }
     val overlay = LocalOverlay.current
     Row(Modifier.fillMaxWidth().height(Dash.topBar).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        if (waiting != null) Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Txt("Adding ${waiting.name}".caps(), Type.small.copy(letterSpacing = Type.label.letterSpacing), Dash.accentText)
+            Txt(
+                if (ready) "There's room now. Tap Done to add it." else "Remove or shrink tiles to free ${waiting.minSize.w} × ${waiting.minSize.h} squares",
+                Type.body, Dash.ink, Modifier.padding(vertical = 2.dp),
+            )
+        } else Column(Modifier.weight(1f)) {
             Txt("EDITING LAYOUT".or("Editing layout"), Type.small.copy(letterSpacing = Type.label.letterSpacing), Dash.accentText)
             Box {
                 Row(Modifier.clickable { menu = true }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -301,10 +375,11 @@ internal fun EditBar(
         }
         IconButton(DashIcons.undo, if (canUndo) Dash.ink else Dash.line, onClick = { if (canUndo) onUndo() })
         HSpace(10.dp)
-        OutlineButton("Add tile", DashIcons.plus, onAdd)
+        if (waiting != null) OutlineButton("Cancel", DashIcons.close) { room.cancel() }
+        else OutlineButton("Add tile", DashIcons.plus, onAdd)
         HSpace(10.dp)
         Row(
-            Modifier.clip(Dash.smallShape).background(Dash.accent).pressable(onDone).padding(horizontal = 16.dp, vertical = 9.dp),
+            Modifier.alpha(if (ready) 1f else 0.4f).clip(Dash.smallShape).background(Dash.accent).pressable(onDone, enabled = ready).padding(horizontal = 16.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(DashIcons.check, Dash.onAccent, 14.dp)
@@ -356,7 +431,7 @@ private fun RenameDialog(initial: String, onSave: (String) -> Unit, onClose: () 
     }
 }
 
-/** Grid of every module: tap one to add it to the first free space. */
+/** Grid of every module: tap one to add it to the first free space, or to make room for it first. */
 @Composable
 internal fun ModulePicker(onClose: () -> Unit, fits: (Module) -> Boolean = { true }, onPick: (Module) -> Unit) {
     val fitting = remember { Modules.all.associateWith(fits) }
@@ -364,7 +439,7 @@ internal fun ModulePicker(onClose: () -> Unit, fits: (Module) -> Boolean = { tru
         PanelHeader("Add a tile", onClose)
         val full = fitting.values.none { it }
         if (full) {
-            Txt("The dashboard is full. Shrink or remove a tile to make room.", Type.meta, Dash.muted, Modifier.padding(bottom = 12.dp), maxLines = 2)
+            Txt("The dashboard is full. Pick a tile, then remove or shrink another to make room for it.", Type.meta, Dash.muted, Modifier.padding(bottom = 12.dp), maxLines = 2)
         }
         LazyVerticalGrid(
             GridCells.Adaptive(200.dp), Modifier.fillMaxWidth().heightIn(max = 460.dp),
@@ -373,8 +448,8 @@ internal fun ModulePicker(onClose: () -> Unit, fits: (Module) -> Boolean = { tru
             items(Modules.all, key = { it.type }) { m ->
                 val fit = fitting[m] != false
                 Column(
-                    Modifier.clip(Dash.shape).border(1.dp, Dash.line, Dash.shape).pressable({ onPick(m) }, enabled = fit)
-                        .alpha(if (fit) 1f else 0.45f).padding(14.dp).heightIn(min = 96.dp),
+                    Modifier.clip(Dash.shape).border(1.dp, Dash.line, Dash.shape).pressable({ onPick(m) })
+                        .padding(14.dp).heightIn(min = 96.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(32.dp).clip(Dash.smallShape).background(Dash.accent), contentAlignment = Alignment.Center) {
@@ -385,8 +460,8 @@ internal fun ModulePicker(onClose: () -> Unit, fits: (Module) -> Boolean = { tru
                     }
                     Spacer(Modifier.height(8.dp))
                     Txt(
-                        // When nothing fits the note above says so; otherwise say what this one needs.
-                        if (fit || full) m.description else "Needs a free ${m.minSize.w} × ${m.minSize.h} space",
+                        // When nothing fits the note above says so; otherwise say it of this one.
+                        if (fit || full) m.description else "No room for this yet. Pick it to choose what to remove.",
                         Type.meta, Dash.muted, maxLines = 3,
                     )
                 }
