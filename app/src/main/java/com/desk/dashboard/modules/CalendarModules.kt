@@ -151,8 +151,7 @@ object AgendaModule : Module(
                 return@Tile
             }
             if (list == null) return@Tile
-            val tile = com.desk.dashboard.ui.LocalTileSize.current
-            val short = Look.style != Style.CLASSIC && tile != androidx.compose.ui.unit.DpSize.Unspecified && tile.height < 80.dp
+            val short = isShortTile()
             Spacer(Modifier.height(if (short) 3.dp else 8.dp))
             if (list.isEmpty()) {
                 Txt(if (days <= 1) "Nothing else today" else "Nothing in the next $days days", Type.body, tc.muted)
@@ -166,6 +165,17 @@ object AgendaModule : Module(
             val grouped = days > 2 || list.any { it.start.toLocalDate() != list.first().start.toLocalDate() } && days > 1
             val nextTimed = list.firstOrNull { !it.allDay && it.start.isAfter(minute) }
             val dots = t.bool("dots", true)
+            if (short) {
+                // One line: what's next, without the day headings.
+                val e = nextTimed ?: list.first()
+                val d = e.start.toLocalDate()
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.CenterStart) {
+                    EventRow(e, minute, isNext = true, showDay = false, dots = dots, location = false, line = true, day = if (d > today) dayLabel(d, today).caps() else null) {
+                        overlay { EventSheet(e) { overlay(null) } }
+                    }
+                }
+                return@Tile
+            }
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 var lastDay: LocalDate? = null
                 list.forEach { e ->
@@ -190,11 +200,11 @@ object AgendaModule : Module(
     }
 
     @Composable
-    private fun EventRow(e: Event, now: LocalDateTime, isNext: Boolean, showDay: Boolean, dots: Boolean, location: Boolean, onClick: () -> Unit) {
+    private fun EventRow(e: Event, now: LocalDateTime, isNext: Boolean, showDay: Boolean, dots: Boolean, location: Boolean, line: Boolean = false, day: String? = null, onClick: () -> Unit) {
         val h24 = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
         Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-            Rule()
-            Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!line) Rule()
+            Row(Modifier.fillMaxWidth().let { if (line) it else it.heightIn(min = 34.dp).padding(vertical = 6.dp) }, verticalAlignment = Alignment.CenterVertically) {
                 if (dots) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(e.color?.let { Color(it) } ?: tc.muted))
                     Spacer(Modifier.width(10.dp))
@@ -208,6 +218,7 @@ object AgendaModule : Module(
                     if (location && e.location != null) Txt(e.location, Type.meta, tc.muted)
                 }
                 val rel = when {
+                    day != null -> day
                     showDay -> "TMRW".or("Tomorrow")
                     e.allDay -> null
                     else -> relative(e.start, now)
@@ -237,6 +248,13 @@ object AgendaModule : Module(
 private val trim = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
 private val mon = DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
 
+/** A tile one row high on a phone: its label and a single line. */
+@Composable
+private fun isShortTile(): Boolean {
+    val size = com.desk.dashboard.ui.LocalTileSize.current
+    return size != androidx.compose.ui.unit.DpSize.Unspecified && size.height < 80.dp
+}
+
 object CountdownModule : Module(
     "countdown", "Important dates", "Days left until exams, deadlines and trips you add.",
     DashIcons.flag, Size(6, 2), Size(2, 1),
@@ -254,33 +272,40 @@ object CountdownModule : Module(
 
         if (list.isEmpty()) {
             Tile(label(t), Modifier.pressable(open, 0.98f)) {
+                val size = com.desk.dashboard.ui.LocalTileSize.current
                 Spacer(Modifier.weight(1f))
-                Txt("No dates yet", Type.body, tc.muted)
-                Txt("TAP TO ADD".or("Tap to add"), Type.meta, tc.muted)
+                if (isShortTile()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Txt("No dates yet", Type.body, tc.muted, Modifier.weight(1f))
+                    if (size.width > 240.dp) Txt("TAP TO ADD".or("Tap to add"), Type.meta, tc.muted)
+                } else {
+                    Txt("No dates yet", Type.body, tc.muted)
+                    Txt("TAP TO ADD".or("Tap to add"), Type.meta, tc.muted)
+                }
             }
             return
         }
         Tile(label(t), Modifier.pressable(open, 0.99f)) {
             if (Look.style != Style.CLASSIC) return@Tile BoardDates(t, list, today)
-            Spacer(Modifier.height(6.dp))
+            val short = isShortTile()
+            Spacer(Modifier.height(if (short) 2.dp else 6.dp))
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val narrow = maxWidth < 330.dp
                 // As many rows as fit at a comfortable height, stretched to fill the tile; the rest scroll.
                 val rows = (maxHeight / 32.dp).toInt().coerceAtLeast(1)
                 val rowH = maxHeight / rows
                 LazyColumn(Modifier.fillMaxSize()) {
-                    items(list, key = { it.id }) { DateRow(it, today, Modifier.height(rowH), t, narrow) }
+                    items(list, key = { it.id }) { DateRow(it, today, Modifier.height(rowH), t, narrow, rule = !short) }
                 }
             }
         }
     }
 
     @Composable
-    private fun DateRow(e: UpcomingDate, today: LocalDate, modifier: Modifier, t: TileScope, narrow: Boolean) {
+    private fun DateRow(e: UpcomingDate, today: LocalDate, modifier: Modifier, t: TileScope, narrow: Boolean, rule: Boolean) {
         val days = ChronoUnit.DAYS.between(today, e.date)
         val big = TextStyle(fontFamily = Display, fontSize = 22.sp, lineHeight = 22.sp, lineHeightStyle = trim)
         Column(modifier.fillMaxWidth()) {
-            Rule()
+            if (rule) Rule()
             Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.width(if (narrow) 70.dp else 92.dp), verticalAlignment = Alignment.CenterVertically) {
                     Txt("%02d".format(e.date.dayOfMonth), big, tc.ink)

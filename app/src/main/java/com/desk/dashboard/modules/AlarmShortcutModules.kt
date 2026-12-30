@@ -125,8 +125,8 @@ object AlarmModule : Module(
                             }
                         }
                     }
+                    if (ampm != null || Look.style != Style.CLASSIC) Spacer(Modifier.width(8.dp))
                     if (Look.style != Style.CLASSIC) {
-                        Spacer(Modifier.width(8.dp))
                         // No room for the chips: the days as letters above the switch.
                         if (!showDays && maxHeightForDays) return@Row DaysAndSwitch(c, toggle)
                     }

@@ -94,6 +94,8 @@ class ScreenshotTest {
 
     // What a new install sees on a phone
     @Test @Config(qualifiers = SMALL_PHONE) fun phoneSetup() = screen("phone-setup", "17:05") { OnboardingScreen(onDone = {}) }
+    @Test @Config(qualifiers = SMALL_PHONE) fun phoneEmpty() = dashboard("phone-empty", "14:00", look = Appearance(fonts = "editorial"), sample = false)
+    @Test @Config(qualifiers = SMALL_PHONE) fun phone12Hour() = dashboard("phone-12h", "17:05", hours = "12")
     @Test @Config(qualifiers = SMALL_PHONE) fun phoneCellsEmpty() = dashboard("phone-cells-empty", "14:00", look = cells, sample = false)
     @Test @Config(qualifiers = SMALL_PHONE) fun phoneDotsEmpty() = dashboard("phone-dots-empty", "14:00", look = dots, sample = false)
     @Test @Config(qualifiers = SMALL_PHONE) fun phoneCells() = dashboard("phone-cells", "17:05", look = cells)

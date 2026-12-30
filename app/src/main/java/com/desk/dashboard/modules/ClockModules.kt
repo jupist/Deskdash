@@ -99,7 +99,13 @@ object ClockModule : Module(
                 val wide = maxWidth > maxHeight * 2.2f
                 val date1 = now.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())).caps()
                 val date2 = now.format(DateTimeFormatter.ofPattern("dd MMM", Locale.getDefault())).caps()
-                if (wide && showDate) {
+                if (wide && showDate && maxHeight < (if (ampm != null) 66.dp else 44.dp)) {
+                    // No height for the date in lines under each other: all on one, or just the day.
+                    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
+                        FitText(time, Type.clock, tc.ink, Modifier.weight(1f).fillMaxSize(), sample = sample, maxSize = 220f)
+                        Txt(listOfNotNull(ampm, if (boxW > 190.dp) "$date1 $date2" else date1).joinToString("  "), Type.body, tc.ink)
+                    }
+                } else if (wide && showDate) {
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
                         FitText(time, Type.clock, tc.ink, Modifier.weight(1f).fillMaxSize(), sample = sample, maxSize = 220f)
                         Column(horizontalAlignment = Alignment.End) {
