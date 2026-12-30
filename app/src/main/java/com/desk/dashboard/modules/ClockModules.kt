@@ -166,9 +166,22 @@ object WorldClockModule : Module(
                 Txt("Add cities in the tile's settings", Type.bodySmall, tc.muted, maxLines = 2)
                 return@Tile
             }
-            Spacer(Modifier.height(8.dp))
+            val short = isShortTile()
+            Spacer(Modifier.height(if (short) 2.dp else 8.dp))
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val boxW = maxWidth; val boxH = maxHeight
+                if (short) {
+                    // One line: as many cities beside each other as there's width for.
+                    Row(Modifier.fillMaxSize(), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
+                        zones.mapNotNull { z -> runCatching { ZoneId.of(z) }.getOrNull()?.let { z to it } }.take((boxW / 130.dp).toInt().coerceAtLeast(1)).forEach { (z, zone) ->
+                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                Txt(cityOf(z), Type.body, tc.muted, Modifier.weight(1f))
+                                Txt(timeText(ZonedDateTime.now(zone), h24).let { (a, b) -> a + (b?.let { " ${it.lowercase()}" } ?: "") }, Type.display16, tc.ink, Modifier.padding(start = 6.dp))
+                            }
+                        }
+                    }
+                    return@BoxWithConstraints
+                }
                 val rowH = (maxHeight / zones.size).coerceAtLeast(28.dp)
                 Column {
                     zones.forEach { z ->

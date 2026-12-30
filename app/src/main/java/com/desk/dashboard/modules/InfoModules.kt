@@ -103,7 +103,7 @@ object WeatherModule : Module(
             val open = Modifier.pressable({ actions?.openSettings?.invoke("weather") })
             val size = LocalTileSize.current
             // Too small for a figure as well: the icon and a word or two.
-            if (Look.style != Style.CLASSIC && size.isSpecified && size.height < 130.dp) {
+            if (size.isSpecified && size.height < (if (Look.style == Style.CLASSIC) 80.dp else 130.dp)) {
                 val narrow = size.width < 130.dp
                 val status = when {
                     !state.loaded -> ""
@@ -155,10 +155,16 @@ object WeatherModule : Module(
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
                     Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.Bottom) {
                         if (boxW > 90.dp) {
-                            Icon(skyIcon(f.current.code, f.current.isDay == 1), ink, 22.dp, Modifier.padding(bottom = 10.dp, end = 8.dp))
+                            Icon(skyIcon(f.current.code, f.current.isDay == 1), ink, 22.dp, Modifier.padding(bottom = if (boxH < 46.dp) 2.dp else 10.dp, end = 8.dp))
                         }
                         FitText("${f.current.temp.roundToInt()}°", Type.big, ink, Modifier.weight(1f).fillMaxHeight(), sample = "-00°", maxSize = 72f)
-                        if (boxW > 140.dp && f.daily.max.isNotEmpty()) {
+                        if (boxW > 140.dp && f.daily.max.isNotEmpty() && boxH < 46.dp) {
+                            // One line's height: the feels-like goes beside the high and low, or goes.
+                            Row(Modifier.padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                f.current.feels?.takeIf { boxW > 230.dp }?.let { Txt("Feels ${it.roundToInt()}°", Type.meta, tc.muted, Modifier.padding(end = 12.dp)) }
+                                Txt("${f.daily.max[0].roundToInt()}° / ${f.daily.min[0].roundToInt()}°", Type.body, ink)
+                            }
+                        } else if (boxW > 140.dp && f.daily.max.isNotEmpty()) {
                             Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 6.dp)) {
                                 Txt("${f.daily.max[0].roundToInt()}° / ${f.daily.min[0].roundToInt()}°", Type.body, ink)
                                 f.current.feels?.let { Txt("Feels ${it.roundToInt()}°", Type.meta, tc.muted) }

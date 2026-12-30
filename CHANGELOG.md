@@ -12,7 +12,7 @@
 - Subtasks from Google Tasks and Todoist are indented under their task.
 - The Photo frame tile and photo mode go through every photo in a folder (it was the first 500), and pick up new ones as they're added.
 - Rain is loaded when you first play it, which makes starting up lighter, and let go a minute after you stop it.
-- The first page of setup, the clock, Today and Upcoming fit on a phone.
+- Every tile fits when it's one row high on a phone, and so does the first page of setup.
 - Photos taken upright no longer show sideways in the Photo frame tile.
 - Targets Android 16. The Orientation setting keeps working on tablets.
 - **Mono** colour theme and **Soft** fonts, in any style.

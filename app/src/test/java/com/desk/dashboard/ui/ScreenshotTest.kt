@@ -126,6 +126,27 @@ class ScreenshotTest {
     @Test fun addWhenFullTablet() = addWhenFull("full-tablet", "World clocks", "worldclock")
     @Test @Config(qualifiers = SMALL_PHONE) fun addWhenFullPhone() = addWhenFull("full-phone", "Important dates", "countdown")
 
+    // Every tile one row high on a phone, at its narrowest and with more width
+    private val zones = "zones" to JsonArray(listOf("Europe/London", "America/New_York", "Asia/Tokyo").map(::JsonPrimitive))
+    private val memo = "text" to JsonPrimitive("Ask about the lease before Friday")
+    private val narrowRows = GridLayout(8, 4, listOf(
+        tile("weather", 0, 0, 1, 1), tile("system", 1, 0, 1, 1), tile("timer", 2, 0, 1, 1), tile("note", 3, 0, 1, 1, memo), tile("ambient", 4, 0, 1, 1),
+        tile("shortcut", 5, 0, 1, 1), tile("favapps", 6, 0, 1, 1), tile("recentapps", 7, 0, 1, 1),
+        tile("clock", 0, 1, 2, 1), tile("worldclock", 2, 1, 2, 1, zones), tile("agenda", 4, 1, 2, 1), tile("countdown", 6, 1, 2, 1),
+        tile("alarm", 0, 2, 2, 1), tile("quote", 2, 2, 2, 1), tile("music", 4, 2, 2, 1), tile("controls", 6, 2, 2, 1),
+        tile("dayline", 0, 3, 2, 1), tile("weather", 2, 3, 2, 1).copy(id = "w2"), tile("system", 4, 3, 2, 1).copy(id = "s2"), tile("timer", 6, 3, 2, 1).copy(id = "t2"),
+    ))
+    private val wideRows = GridLayout(8, 4, listOf(
+        tile("weather", 0, 0, 3, 1), tile("system", 3, 0, 3, 1), tile("note", 6, 0, 2, 1, memo),
+        tile("worldclock", 0, 1, 3, 1, zones), tile("music", 3, 1, 3, 1), tile("photos", 6, 1, 2, 1),
+        tile("alarm", 0, 2, 3, 1), tile("quote", 3, 2, 5, 1),
+        tile("agenda", 0, 3, 4, 1), tile("timer", 4, 3, 2, 1), tile("ambient", 6, 3, 2, 1),
+    ))
+    @Test @Config(qualifiers = SMALL_PHONE) fun rowsNarrow() = dashboard("rows-narrow", "17:05", layout = narrowRows)
+    @Test @Config(qualifiers = SMALL_PHONE) fun rowsNarrowEmpty() = dashboard("rows-narrow-empty", "17:05", layout = narrowRows, sample = false)
+    @Test @Config(qualifiers = SMALL_PHONE) fun rowsWide() = dashboard("rows-wide", "17:05", layout = wideRows, look = Appearance(fonts = "grotesk"))
+    @Test @Config(qualifiers = SMALL_PHONE) fun rowsWideEmpty() = dashboard("rows-wide-empty", "17:05", layout = wideRows, look = Appearance(fonts = "grotesk"), sample = false)
+
     /** The layout on screen. */
     private fun shown() = Class.forName("com.desk.dashboard.ui.CurrentGrid").let { c ->
         c.getDeclaredMethod("getValue").apply { isAccessible = true }.invoke(c.getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null)) as GridLayout

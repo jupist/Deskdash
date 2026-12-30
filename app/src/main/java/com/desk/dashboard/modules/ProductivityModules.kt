@@ -449,10 +449,12 @@ object NoteModule : Module(
         val text = t.str("text", "")
         val edit = { overlay { NoteEditor(text, onSave = { t.set("text", it); overlay(null) }) { overlay(null) } } }
         Tile(label(t), Modifier.pressable(edit, 0.98f)) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(if (isShortTile()) 3.dp else 8.dp))
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val boxW = maxWidth; val boxH = maxHeight
-                if (text.isBlank()) {
+                if (boxH < 34.dp) {
+                    Txt(if (text.isBlank()) "Tap to write a note" else text.replace('\n', ' '), Type.body, if (text.isBlank()) tc.muted else tc.ink)
+                } else if (text.isBlank()) {
                     Txt("Tap to write a note", Type.body, tc.muted)
                 } else {
                     // Short notes get big type; long ones wrap at body size.

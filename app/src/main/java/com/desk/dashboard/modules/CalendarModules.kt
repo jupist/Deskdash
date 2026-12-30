@@ -141,13 +141,23 @@ object AgendaModule : Module(
         val events = rememberEvents(days)
 
         val hasAnySource = CalendarSource.hasPermission(context) || sources.feeds.isNotEmpty() || sources.google != null
-        Tile(label(t)) {
+        val connect = { actions?.openSettings?.invoke("calendars") ?: Unit }
+        Tile(label(t), if (!hasAnySource && isShortTile()) Modifier.pressable(connect, 0.98f) else Modifier) {
             val list = events
+            if (!hasAnySource && isShortTile()) {
+                // No height for the button: the whole tile is one.
+                Spacer(Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Txt("No calendar connected", Type.body, tc.muted, Modifier.weight(1f))
+                    if (com.desk.dashboard.ui.LocalTileSize.current.width > 330.dp) Txt("TAP TO CONNECT".or("Tap to connect"), Type.meta, tc.muted)
+                }
+                return@Tile
+            }
             if (!hasAnySource) {
                 Spacer(Modifier.weight(1f))
                 Txt("No calendar connected", Type.body, tc.muted)
                 Spacer(Modifier.height(10.dp))
-                Box { MiniButton("Connect a calendar", tc.ink, tc.accentFill) { actions?.openSettings?.invoke("calendars") } }
+                Box { MiniButton("Connect a calendar", tc.ink, tc.accentFill) { connect() } }
                 return@Tile
             }
             if (list == null) return@Tile
@@ -205,11 +215,13 @@ object AgendaModule : Module(
         Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
             if (!line) Rule()
             Row(Modifier.fillMaxWidth().let { if (line) it else it.heightIn(min = 34.dp).padding(vertical = 6.dp) }, verticalAlignment = Alignment.CenterVertically) {
-                if (dots) {
+                // Hardly any width either: the time and the title, nothing else.
+                val tight = line && com.desk.dashboard.ui.LocalTileSize.current.width < 200.dp
+                if (dots && !tight) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(e.color?.let { Color(it) } ?: tc.muted))
                     Spacer(Modifier.width(10.dp))
                 }
-                Row(Modifier.width(if (h24) 66.dp else 84.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(if (tight) Modifier.padding(end = 8.dp) else Modifier.width(if (h24) 66.dp else 84.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (e.allDay) Txt("ALL DAY".or("All day"), Type.meta, tc.ink)
                     else Txt(timeText(e.start, h24).let { (a, b) -> a + (b?.let { " ${it.lowercase()}" } ?: "") }, Type.display16, tc.ink)
                 }
@@ -218,6 +230,7 @@ object AgendaModule : Module(
                     if (location && e.location != null) Txt(e.location, Type.meta, tc.muted)
                 }
                 val rel = when {
+                    tight -> null
                     day != null -> day
                     showDay -> "TMRW".or("Tomorrow")
                     e.allDay -> null
@@ -250,7 +263,7 @@ private val mon = DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
 
 /** A tile one row high on a phone: its label and a single line. */
 @Composable
-private fun isShortTile(): Boolean {
+internal fun isShortTile(): Boolean {
     val size = com.desk.dashboard.ui.LocalTileSize.current
     return size != androidx.compose.ui.unit.DpSize.Unspecified && size.height < 80.dp
 }
@@ -307,7 +320,7 @@ object CountdownModule : Module(
         Column(modifier.fillMaxWidth()) {
             if (rule) Rule()
             Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.width(if (narrow) 70.dp else 92.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (rule || com.desk.dashboard.ui.LocalTileSize.current.width > 200.dp) Row(Modifier.width(if (narrow) 70.dp else 92.dp), verticalAlignment = Alignment.CenterVertically) {
                     Txt("%02d".format(e.date.dayOfMonth), big, tc.ink)
                     Spacer(Modifier.width(6.dp))
                     Txt(e.date.format(mon).caps(), Type.meta, tc.muted)

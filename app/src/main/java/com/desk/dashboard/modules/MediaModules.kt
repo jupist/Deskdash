@@ -120,7 +120,18 @@ object MusicModule : Module(
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val boxW = maxWidth; val boxH = maxHeight
                 val tiny = maxHeight < 70.dp
+                // No height for a button: the line itself is one.
+                val line = maxHeight < 44.dp
                 when {
+                    line && !access -> OneLine("Notification access is off", "Tap to allow") { context.startActivity(repo.accessIntent()) }
+                    line && app == null && playing == null -> OneLine("Which music app?", "Tap to choose", choose)
+                    line && playing == null && !app.isNullOrEmpty() -> OneLine("Nothing playing", if (resuming) "Waking $appName…" else if (resumeFailed) "$appName didn't respond" else "Tap to resume") {
+                        if (!resuming) {
+                            resuming = true
+                            resumeFailed = false
+                            scope.launch { resumeFailed = !repo.resume(app); resuming = false }
+                        }
+                    }
                     !access -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
                         Txt("Notification access is off", Type.display16, tc.ink)
                         if (!tiny) Txt("Needed to show what's playing", Type.bodySmall, tc.muted, maxLines = 2)
@@ -161,12 +172,12 @@ object MusicModule : Module(
                         }
                     }
                     tiny || (maxWidth < 120.dp && maxHeight < 120.dp) -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                        CircleButton(if (playing.playing) DashIcons.pause else DashIcons.play, tc.ink, tc.fill, if (Look.style == Style.CLASSIC) 40.dp else min(40.dp, boxH), 14.dp) { repo.togglePlay() }
+                        CircleButton(if (playing.playing) DashIcons.pause else DashIcons.play, tc.ink, tc.fill, min(40.dp, boxH), 14.dp) { repo.togglePlay() }
                         if (boxW > 110.dp) {
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Txt(playing.title, Type.display16, tc.ink)
-                                if (Look.style == Style.CLASSIC || boxH > 40.dp) Txt(playing.artist, Type.meta, tc.muted)
+                                if (boxH > 40.dp) Txt(playing.artist, Type.meta, tc.muted)
                             }
                         }
                     }
@@ -175,6 +186,12 @@ object MusicModule : Module(
                 }
             }
         }
+    }
+
+    @Composable
+    private fun OneLine(text: String, hint: String, onClick: () -> Unit) = Row(Modifier.fillMaxSize().pressable(onClick, 0.98f), verticalAlignment = Alignment.CenterVertically) {
+        Txt(text, Type.display16, tc.ink, Modifier.weight(1f))
+        if (LocalTileSize.current.width > 330.dp) Txt(hint.caps(), Type.meta, tc.muted, Modifier.padding(start = 10.dp))
     }
 
     /** The cover as a full-height square against the tile's edge, like a sleeve; the track beside it. */

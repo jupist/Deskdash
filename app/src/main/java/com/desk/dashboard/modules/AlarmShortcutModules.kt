@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -98,6 +100,7 @@ object AlarmModule : Module(
         Tile(label(t), meta = alarmMeta(c, today), metaColor = if (c.enabled) tc.accent else tc.muted) {
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val maxHeightForDays = maxHeight > 46.dp && maxWidth > 230.dp
+                val switchDrop = if (maxHeight < 30.dp) 4.dp else 0.dp // clear of the label above
                 val showDays = maxHeight > 90.dp && maxWidth > 270.dp // seven chips plus the switch
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
                     // Time and days open the alarm settings; the switch toggles.
@@ -130,7 +133,8 @@ object AlarmModule : Module(
                         // No room for the chips: the days as letters above the switch.
                         if (!showDays && maxHeightForDays) return@Row DaysAndSwitch(c, toggle)
                     }
-                    Switch(c.enabled, onToggle = toggle, on = tc.accentFill)
+                    // Keeps its shape where the line is a little shorter than it.
+                    Switch(c.enabled, onToggle = toggle, on = tc.accentFill, modifier = Modifier.offset(y = switchDrop).requiredSize(52.dp, 30.dp))
                 }
             }
         }
