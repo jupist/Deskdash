@@ -133,7 +133,7 @@ object MusicModule : Module(
                         }
                     }
                     !access -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
-                        Txt("Notification access is off", Type.display16, tc.ink)
+                        Txt("Notification access is off", Type.display16, tc.ink, maxLines = if (boxH > 130.dp) 2 else 1)
                         if (!tiny) Txt("Needed to show what's playing", Type.bodySmall, tc.muted, maxLines = 2)
                         Spacer(Modifier.height(10.dp))
                         Box { MiniButton("Allow access", tc.ink, tc.accentFill) { context.startActivity(repo.accessIntent()) } }
@@ -236,28 +236,57 @@ object MusicModule : Module(
         val context = LocalContext.current
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val rowW = maxWidth
-            Row(Modifier.fillMaxSize().padding(top = 10.dp), verticalAlignment = Alignment.Bottom) {
+            val low = height < 100.dp // two lines of text and the buttons only just fit
+            val top = if (low) 2.dp else 10.dp
+            val big = if (height > 110.dp) 46.dp else if (low) 30.dp else 38.dp
+            // Beside the cover there may be too little width for the buttons: then they get a row of their own.
+            val beside = if (showArt) rowW - min(rowW * 0.5f, (height - top) * aspect(np)) - 16.dp else rowW
+            if (beside < controlsWidth(big)) {
+                Column(Modifier.fillMaxSize().padding(top = 8.dp), verticalArrangement = Arrangement.Bottom) {
+                    Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        val cover = height - 8.dp - big - 8.dp - (if (height > 150.dp) 34.dp else 0.dp)
+                        if (showArt && cover >= 34.dp) {
+                            Art(np, min(rowW * 0.4f, 96.dp), cover) { openApp(context, np.pkg) }
+                            Spacer(Modifier.width(12.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Txt(np.title, Type.display16, tc.ink, maxLines = if (cover > 54.dp) 2 else 1)
+                            Txt(np.artist, Type.bodySmall, tc.muted)
+                        }
+                    }
+                    if (height > 150.dp) Progress(np)
+                    Spacer(Modifier.height(8.dp))
+                    Controls(repo, np, min(big, (rowW - 24.dp) / 2.54f))
+                }
+                return@BoxWithConstraints
+            }
+            Row(Modifier.fillMaxSize().padding(top = top), verticalAlignment = Alignment.Bottom) {
                 if (showArt) {
                     // Full height, in its own shape, but leaving at least half the width for the text.
-                    Art(np, rowW * 0.5f, height - 10.dp) { openApp(context, np.pkg) }
+                    Art(np, rowW * 0.5f, height - top) { openApp(context, np.pkg) }
                     Spacer(Modifier.width(16.dp))
                 }
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
                     Txt(np.title, Type.display16.copy(fontSize = Type.display20.fontSize), tc.ink)
                     Txt(listOf(np.artist, np.album).filter { it.isNotBlank() }.joinToString(" — "), Type.bodySmall, tc.muted)
                     if (height > 110.dp) Progress(np)
-                    Spacer(Modifier.height(8.dp))
-                    Controls(repo, np, if (height > 110.dp) 46.dp else 38.dp)
+                    Spacer(Modifier.height(if (low) 5.dp else 8.dp))
+                    Controls(repo, np, big)
                 }
             }
         }
     }
 
+    private fun aspect(np: NowPlaying) = np.art?.takeIf { it.height > 0 }?.let { it.width.toFloat() / it.height } ?: 1f
+
+    /** The three buttons of [Controls] and the gaps between them. */
+    private fun controlsWidth(big: Dp) = big * 2.54f + 24.dp
+
     /** The art at its own aspect ratio, as large as fits in [maxW] × [maxH]; a square placeholder without art. */
     @Composable
     private fun Art(np: NowPlaying, maxW: Dp, maxH: Dp, onClick: () -> Unit) {
         val art = np.art
-        val aspect = if (art != null && art.height > 0) art.width.toFloat() / art.height else 1f
+        val aspect = aspect(np)
         val w = min(maxW, maxH * aspect)
         val h = w / aspect
         Box(Modifier.size(w, h).clip(com.desk.dashboard.ui.Dash.smallShape).background(tc.line).pressable(onClick, 0.97f)) {

@@ -147,6 +147,20 @@ class ScreenshotTest {
     @Test @Config(qualifiers = SMALL_PHONE) fun rowsWide() = dashboard("rows-wide", "17:05", layout = wideRows, look = Appearance(fonts = "grotesk"))
     @Test @Config(qualifiers = SMALL_PHONE) fun rowsWideEmpty() = dashboard("rows-wide-empty", "17:05", layout = wideRows, look = Appearance(fonts = "grotesk"), sample = false)
 
+    // Now playing at in-between sizes on a phone
+    private val players = GridLayout(8, 4, listOf(
+        tile("music", 0, 0, 2, 2), tile("music", 2, 0, 3, 2).copy(id = "m2"), tile("music", 5, 0, 3, 3).copy(id = "m3"),
+        tile("music", 0, 2, 2, 2).copy(id = "m4", config = JsonObject(mapOf("art" to JsonPrimitive(false)))), tile("music", 2, 2, 1, 2).copy(id = "m5"),
+        tile("music", 3, 2, 2, 2).copy(id = "m6"), tile("music", 5, 3, 3, 1).copy(id = "m7"),
+    ))
+    private val tallPlayers = GridLayout(8, 4, listOf(
+        tile("music", 0, 0, 2, 3), tile("music", 2, 0, 3, 3).copy(id = "m2"), tile("music", 5, 0, 3, 4).copy(id = "m3"), tile("music", 0, 3, 5, 1).copy(id = "m4"),
+    ))
+    @Test @Config(qualifiers = SMALL_PHONE) fun players() = dashboard("players", "17:05", layout = players)
+    @Test @Config(qualifiers = SMALL_PHONE) fun playersTall() = dashboard("players-tall", "17:05", layout = tallPlayers)
+    @Test @Config(qualifiers = SMALL_PHONE) fun playersCells() = dashboard("players-cells", "17:05", layout = players, look = cells)
+    @Test @Config(qualifiers = SMALL_PHONE) fun playersDots() = dashboard("players-dots", "17:05", layout = tallPlayers, look = dots)
+
     /** The layout on screen. */
     private fun shown() = Class.forName("com.desk.dashboard.ui.CurrentGrid").let { c ->
         c.getDeclaredMethod("getValue").apply { isAccessible = true }.invoke(c.getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null)) as GridLayout
