@@ -23,7 +23,7 @@ enum class AmbientMode(val label: String, val short: String) {
 /**
  * Ambient sound through one AudioTrack on the music stream (so the Vol slider controls it).
  *  - Rain: a real recording (res/raw/rain.ogg, see CREDITS.md), prepared offline as a seamless
- *    loop (its end is crossfaded into its start), decoded once and looped sample-exact.
+ *    loop (its end is crossfaded into its start), decoded the first time it's played and looped sample-exact.
  *  - Noise: soft pink/brown noise generated live, decorrelated per channel. Generated rather than
  *    recorded because a recording of noise is the same signal, only with a loop seam.
  * Mode changes and stops fade over [FADE_S]. Not saved: always starts Off.
@@ -41,9 +41,28 @@ object Ambient {
     private var thread: Thread? = null
     private lateinit var app: Context
 
-    /** Decoded rain (interleaved stereo): several MB and seconds of work on an old tablet, so only once Rain is picked. */
-    @Volatile private var rainPcm: ShortArray? = null
-    private var rainLoading = false
+    /** The rain, decoded only once it's picked: several MB, and seconds of work on an old tablet. */
+    @Volatile private var rain: Recording? = null
+
+    /** Interleaved stereo that can be played while the rest of it is still being decoded. */
+    internal class Recording {
+        @Volatile private var data = ShortArray(RATE * 2 * 50)
+        /** Samples ready to play. Written after the samples themselves, so a reader never gets ahead. */
+        @Volatile var size = 0
+            private set
+        @Volatile var complete = false
+        /** Enough to start on: a second, by when decoding is well ahead of playing. */
+        val playable get() = size >= RATE * 2 || complete && size > 0
+
+        operator fun get(i: Int) = data[i]
+        fun append(samples: ShortArray, channels: Int) {
+            val n = samples.size * if (channels == 1) 2 else 1
+            if (size + n > data.size) data = data.copyOf(maxOf(data.size * 2, size + n))
+            if (channels == 1) samples.forEachIndexed { i, v -> data[size + 2 * i] = v; data[size + 2 * i + 1] = v }
+            else samples.copyInto(data, size)
+            size += n
+        }
+    }
 
     /** Call once, when the app starts. */
     fun init(context: Context) {
@@ -60,9 +79,9 @@ object Ambient {
     fun set(m: AmbientMode) {
         _mode.value = m
         target = m
-        if (m == AmbientMode.RAIN && rainPcm == null && !rainLoading) {
-            rainLoading = true
-            Thread({ rainPcm = loadRain(); synchronized(this) { rainLoading = false } }, "ambient-load").start()
+        if (m == AmbientMode.RAIN && rain == null) {
+            val r = Recording().also { rain = it }
+            Thread({ if (!decodeRain(r)) rain = null }, "ambient-load").start()
         }
         if (m != AmbientMode.OFF && thread == null) {
             thread = Thread(::run, "ambient").apply { priority = Thread.MAX_PRIORITY; start() }
@@ -92,9 +111,9 @@ object Ambient {
         var gain = 0f
         try {
             while (true) {
-                val rain = rainPcm
-                // Until the rain is decoded, keep playing what's playing rather than going silent.
-                val want = target.let { if (it == AmbientMode.RAIN && rain == null) playing else it }
+                val rain = rain
+                // Until there's rain to play, keep playing what's playing rather than going silent.
+                val want = target.let { if (it == AmbientMode.RAIN && rain?.playable != true) playing else it }
                 for (i in 0 until FRAMES) {
                     // Fade out whatever is playing before switching; then fade the new one in.
                     if (playing != want) {
@@ -107,11 +126,14 @@ object Ambient {
                     var r = 0f
                     when (playing) {
                         AmbientMode.NOISE -> { l = noise.left(); r = noise.right() }
-                        AmbientMode.RAIN -> rain?.let { pcm ->
-                            l = pcm[rainPos] / 32768f
-                            r = pcm[rainPos + 1] / 32768f
-                            rainPos += 2
-                            if (rainPos >= pcm.size) rainPos = 0
+                        AmbientMode.RAIN -> if (rain != null) {
+                            if (rainPos + 1 >= rain.size && rain.complete) rainPos = 0
+                            // Silent for a moment if decoding ever falls behind.
+                            if (rainPos + 1 < rain.size) {
+                                l = rain[rainPos] / 32768f
+                                r = rain[rainPos + 1] / 32768f
+                                rainPos += 2
+                            }
                         }
                         AmbientMode.OFF -> {}
                     }
@@ -131,8 +153,8 @@ object Ambient {
         }
     }
 
-    /** Decodes res/raw/rain.ogg to interleaved 16-bit stereo PCM at [RATE]. */
-    private fun loadRain(): ShortArray? = try {
+    /** Decodes res/raw/rain.ogg (16-bit at [RATE]) into [out]. False if it can't be decoded. */
+    private fun decodeRain(out: Recording): Boolean = try {
         val fd = app.resources.openRawResourceFd(R.raw.rain)
         val ex = MediaExtractor().apply { setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
         fd.close()
@@ -142,7 +164,6 @@ object Ambient {
         val codec = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME)!!)
         codec.configure(fmt, null, null, 0)
         codec.start()
-        val out = ShortArrayBuilder()
         val info = MediaCodec.BufferInfo()
         var inputDone = false
         while (true) {
@@ -163,26 +184,17 @@ object Ambient {
             if (oi >= 0) {
                 val sb = codec.getOutputBuffer(oi)!!.order(ByteOrder.nativeOrder()).asShortBuffer()
                 val samples = ShortArray(info.size / 2).also { sb.get(it) }
-                if (channels == 1) samples.forEach { out.add(it); out.add(it) } else samples.forEach(out::add)
+                out.append(samples, channels)
                 codec.releaseOutputBuffer(oi, false)
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
             }
         }
         codec.stop(); codec.release(); ex.release()
-        out.toArray()
+        out.complete = true
+        true
     } catch (e: Exception) {
         Log.w(TAG, "rain decode failed", e)
-        null
-    }
-
-    private class ShortArrayBuilder {
-        private var a = ShortArray(RATE * 2 * 50)
-        private var n = 0
-        fun add(s: Short) {
-            if (n == a.size) a = a.copyOf(a.size * 2)
-            a[n++] = s
-        }
-        fun toArray() = a.copyOf(n)
+        false
     }
 
     /**
