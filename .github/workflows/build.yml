@@ -14,6 +14,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # Keeps downloaded libraries between runs: Maven Central sometimes refuses a full download (429).
+          cache: gradle
+      # Robolectric fetches its Android image itself, outside Gradle's cache.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('**/*.gradle.kts') }}
+          restore-keys: robolectric-
       # The Ubuntu runner ships the Android SDK (ANDROID_HOME is set); Gradle fetches any missing platform.
       - name: Unit tests and lint
         run: ./gradlew --no-daemon test lintRelease
