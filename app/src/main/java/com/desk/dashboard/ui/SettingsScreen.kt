@@ -372,7 +372,7 @@ private fun AboutPage() {
         Txt(
             "Weather: Open-Meteo (CC BY 4.0). Place search: Photon by Komoot, © OpenStreetMap contributors (ODbL). " +
                 "Rain recording: “October rain in Nepal” by Nirmal Dulal (CC BY-SA 4.0). " +
-                "Fonts: Share Tech Mono, Space Mono, Space Grotesk, DM Serif Display and DM Sans (SIL Open Font License). " +
+                "Fonts: Share Tech Mono, Space Mono, Space Grotesk, DM Serif Display, DM Sans and Figtree (SIL Open Font License). " +
                 "iCalendar parsing: biweekly (BSD).",
             Type.meta, Dash.muted, maxLines = 12,
         )
