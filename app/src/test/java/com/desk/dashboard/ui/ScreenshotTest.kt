@@ -87,6 +87,8 @@ class ScreenshotTest {
     @Test @Config(qualifiers = PORTRAIT) fun portrait() = dashboard("portrait", "17:05")
     @Test @Config(qualifiers = PHONE) fun phone() = dashboard("phone", "17:05")
     @Test fun settings() = screen("settings", "17:05") { SettingsScreen(null, onDone = {}) }
+    @Test fun dashboardPage() = screen("page-dashboard", "17:05") { SettingsScreen("dashboard", onDone = {}) }
+    @Test fun photosPage() = screen("page-photos", "17:05") { SettingsScreen("photos", onDone = {}) }
     @Test fun about() = screen("about", "17:05") { SettingsScreen("about", onDone = {}) }
     @Test fun night() = screen("night", "23:40") { NightScreen(DisplayConfig(), onTap = {}) }
 
