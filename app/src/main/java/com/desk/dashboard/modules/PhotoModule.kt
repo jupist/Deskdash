@@ -3,7 +3,6 @@ package com.desk.dashboard.modules
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -23,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.desk.dashboard.board.Module
 import com.desk.dashboard.board.Size
 import com.desk.dashboard.board.TileScope
+import com.desk.dashboard.system.PickPhotoFolder
 import com.desk.dashboard.system.rememberSlideshow
 import com.desk.dashboard.ui.Dash
 import com.desk.dashboard.ui.DashIcons
@@ -71,7 +71,7 @@ object PhotoModule : Module(
     @Composable
     private fun rememberFolderPicker(t: TileScope): () -> Unit {
         val context = LocalContext.current
-        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val launcher = rememberLauncherForActivityResult(PickPhotoFolder()) { uri ->
             if (uri != null) {
                 runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 t.set("folder", uri.toString())

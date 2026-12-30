@@ -1,12 +1,14 @@
 package com.desk.dashboard.system
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,20 +50,46 @@ fun rememberSlideshow(folder: Uri, shuffle: Boolean, seconds: Int, maxPx: Int, f
     return Slideshow(image, photos?.isEmpty()) { if (count > 0) index = (index + 1) % count }
 }
 
+/**
+ * Picks a folder of photos, starting in the camera's. Older Android otherwise opens on an empty
+ * "Recent" page, with the device's own storage hidden behind a menu.
+ */
+class PickPhotoFolder : ActivityResultContracts.OpenDocumentTree() {
+    override fun createIntent(context: Context, input: Uri?): Intent =
+        super.createIntent(context, input ?: CAMERA).putExtra("android.content.extra.SHOW_ADVANCED", true)
+
+    private companion object {
+        val CAMERA: Uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:DCIM")
+    }
+}
+
 object Photos {
-    /** Images directly in a folder the user picked; empty if it's gone or access was withdrawn. */
+    /**
+     * Images in a folder the user picked; if it only holds folders (as the camera's DCIM does), the
+     * images in those. Empty if it's gone or access was withdrawn.
+     */
     fun list(context: Context, tree: Uri): List<Uri> = runCatching {
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        val out = mutableListOf<Uri>()
+        val (images, folders) = children(context, tree, DocumentsContract.getTreeDocumentId(tree))
+        images.ifEmpty { folders.take(50).flatMap { children(context, tree, it).first } }.take(500)
+    }.getOrDefault(emptyList())
+
+    /** The images in a folder, and the ids of the folders in it (hidden ones aside). */
+    private fun children(context: Context, tree: Uri, id: String): Pair<List<Uri>, List<String>> {
+        val images = mutableListOf<Uri>()
+        val folders = mutableListOf<String>()
         context.contentResolver.query(
-            children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_MIME_TYPE), null, null, null,
+            DocumentsContract.buildChildDocumentsUriUsingTree(tree, id),
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+            null, null, null,
         )?.use { c ->
             while (c.moveToNext()) {
-                if (c.getString(1)?.startsWith("image/") == true) out += DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
+                val type = c.getString(1) ?: continue
+                if (type.startsWith("image/")) images += DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
+                else if (type == DocumentsContract.Document.MIME_TYPE_DIR && c.getString(2)?.startsWith(".") != true) folders += c.getString(0)
             }
         }
-        out.take(500)
-    }.getOrDefault(emptyList())
+        return images to folders
+    }
 
     /** Decodes a photo no larger than needed for [maxPx] (keeps memory low on big photos), the right way up.
      *  [fullColour] avoids bands in skies, at twice the memory: worth it for a photo filling the screen. */

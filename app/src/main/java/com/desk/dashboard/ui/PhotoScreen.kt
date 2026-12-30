@@ -2,7 +2,6 @@ package com.desk.dashboard.ui
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -50,6 +49,7 @@ import com.desk.dashboard.modules.timeText
 import com.desk.dashboard.system.is24h
 import com.desk.dashboard.system.rememberMinute
 import com.desk.dashboard.system.rememberPixelShift
+import com.desk.dashboard.system.PickPhotoFolder
 import com.desk.dashboard.system.rememberSlideshow
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -131,7 +131,7 @@ internal fun PhotosPage() {
     val scope = rememberCoroutineScope()
     val actions = LocalDashActions.current
     val cfg by remember { DisplaySettings.config(context) }.collectAsStateWithLifecycle(null)
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    val pick = rememberLauncherForActivityResult(PickPhotoFolder()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             scope.launch { DisplaySettings.setPhotoFolder(context, uri.toString()) }
